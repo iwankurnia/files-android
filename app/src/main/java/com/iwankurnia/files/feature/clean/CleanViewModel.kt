@@ -35,7 +35,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,7 +73,9 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var scanJob: Job? = null
-    private var stale = false
+
+    /** FileOps.changes when the last check started; a different value means files changed since. */
+    private var scannedVersion = -1L
 
     /** The last index read, so a new limit in Settings re-filters without reading again. */
     private var inventory: CleanScanner.Inventory? = null
@@ -89,18 +90,17 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
                 if (s.largeLimitMb != before.largeLimitMb || s.oldDownloadDays != before.oldDownloadDays) refilter(s)
             }
         }
-        // Files changed elsewhere: check again the next time Clean up is shown.
-        viewModelScope.launch { FileOps.changes.drop(1).collect { stale = true } }
     }
 
+    /** Files changed elsewhere (copied, deleted, Trash emptied): check again when Clean up is shown. */
     fun refreshIfStale() {
-        if (stale && !_state.value.running) scan()
+        if (FileOps.changes.value != scannedVersion && !_state.value.running) scan()
     }
 
     /** Starts (or restarts) every rule. Results so far stay on screen until each rule has its new answer. */
     fun scan() {
         scanJob?.cancel()
-        stale = false
+        scannedVersion = FileOps.changes.value
         _state.update { s -> s.copy(rules = s.rules.mapValues { (_, r) -> r.copy(running = true, error = null) }) }
         scanJob = viewModelScope.launch {
             val settings = SettingsStore.get(getApplication())
@@ -139,14 +139,16 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
                         _state.update { s -> s.copy(storage = s.storage?.copy(split = split)) }
                     }
                 }
-                launch { rule(CleanRule.LARGE) { onDefault { RuleState.ofFiles(RuleEngine.large(inv.files, settings.largeLimitMb)) } } }
+                // Limits are read when used: a change in Settings meanwhile must not be overwritten.
+                launch { rule(CleanRule.LARGE) { onDefault { RuleState.ofFiles(RuleEngine.large(inv.files, limits().largeLimitMb)) } } }
                 launch { rule(CleanRule.OLD_SCREENSHOTS) { onDefault { RuleState.ofFiles(RuleEngine.oldScreenshots(inv.files, roots, now)) } } }
                 launch {
                     rule(CleanRule.OLD_DOWNLOADS) {
                         // Only files whose modified date is already old can be old by "last use" too.
-                        val oldByDate = onDefault { RuleEngine.oldDownloads(inv.files, roots, settings.oldDownloadDays, now) }
-                        accessTimes = scanner.accessTimes(oldByDate)
-                        RuleState.ofFiles(oldDownloads(settings.oldDownloadDays, now))
+                        val days = limits().oldDownloadDays
+                        val oldByDate = onDefault { RuleEngine.oldDownloads(inv.files, roots, days, now) }
+                        accessTimes = accessTimes + scanner.accessTimes(oldByDate)
+                        RuleState.ofFiles(oldDownloads(limits().oldDownloadDays, now))
                     }
                 }
                 launch { rule(CleanRule.USED_APKS) { RuleState.ofFiles(scanner.usedApks(RuleEngine.apks(inv.files))) } }
@@ -212,11 +214,11 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
                         CleanRule.TRASH -> r
                         CleanRule.DUPLICATES -> {
                             val groups = r.groups.map { g -> g.copy(files = g.files.filter { it.path !in gone }) }.filter { it.files.size >= 2 }
-                            RuleState.ofGroups(groups).copy(running = r.running)
+                            RuleState.ofGroups(groups).copy(running = r.running, checked = r.checked, error = r.error)
                         }
                         else -> {
                             val left = r.files.filter { f -> f.path !in gone && gone.none { f.path.startsWith("$it/") } }
-                            RuleState.ofFiles(left).copy(running = r.running)
+                            RuleState.ofFiles(left).copy(running = r.running, checked = r.checked, error = r.error)
                         }
                     }
                 },
@@ -259,6 +261,8 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
             RuleEngine.oldDownloads(inv.files, inv.roots.map { it.path }, days, now) { f -> RuleChecks.lastUse(f.modified, times[f.path]) }
         }
     }
+
+    private fun limits(): AppSettings = _state.value.settings
 
     private suspend fun <T> onDefault(block: () -> T): T = withContext(Dispatchers.Default) { block() }
 

@@ -56,13 +56,20 @@ internal fun rememberClearHandle(onCleared: (paths: List<String>) -> Unit): Clea
         done(paths)
     }
 
+    /** The paths of [paths] that are no longer there (trashed files are renamed to ".trashed-…"). */
+    suspend fun gone(paths: List<String>): List<String> = withContext(Dispatchers.IO) { paths.filter { !File(it).exists() } }
+
     val launchSystem = rememberIntentSenderLauncher { ok ->
         val paths = waitingForSystem
         waitingForSystem = null
         handle.busy = false
-        if (ok && paths != null) {
+        if (paths != null) {
+            // Some may have gone to Trash before Android asked about the rest.
             FileOps.notifyChanged()
-            finished(paths, toTrash = true, folders = false)
+            scope.launch {
+                val went = gone(paths)
+                if (ok) finished(went, toTrash = true, folders = false) else if (went.isNotEmpty()) done(went)
+            }
         }
     }
 
@@ -91,7 +98,8 @@ internal fun rememberClearHandle(onCleared: (paths: List<String>) -> Unit): Clea
                 }
             } catch (e: Exception) {
                 Toast.makeText(context, e.message ?: "Couldn't delete them.", Toast.LENGTH_LONG).show()
-                done(emptyList())
+                // Some may have gone before the one that failed.
+                done(gone(req.paths))
             } finally {
                 handle.busy = false
             }
