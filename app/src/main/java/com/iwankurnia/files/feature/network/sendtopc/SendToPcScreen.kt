@@ -134,14 +134,14 @@ fun SendToPcScreen(nav: NavController) {
                 SendToPcUi.Phase.STARTING -> Card {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                        Text("Starting…", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Starting…", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text("Making the secure connection ready. The first time takes a moment.", fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 SendToPcUi.Phase.OFF -> {
                     s.message?.let { NoteCard(it, accent = false) }
                     Card {
-                        Text("Off", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Off", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             "Start it, then open the address it shows in any browser on a computer on this Wi-Fi. The PC needs nothing installed.",
                             fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,7 +195,7 @@ private fun OnContent(s: SendToPcUi) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Then type this code there", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Then type this code there", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Row(
                 Modifier.semantics { contentDescription = "Code " + s.code.toList().joinToString(" ") },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -159,6 +159,7 @@ fun PhotoScreen(nav: NavController, loc: String) {
 
     val current = photos.getOrNull(pager.currentPage) ?: photos.first()
     val isLocal = current.loc is LocalLoc
+    val temp = remember(current.loc) { com.iwankurnia.files.core.data.TempCopies.isTemp(context, current.loc) }
 
     Box(Modifier.fillMaxSize().background(cs.surfaceContainerLowest)) {
         HorizontalPager(
@@ -197,7 +198,8 @@ fun PhotoScreen(nav: NavController, loc: String) {
                             fontSize = 11.sp, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum,
                         )
                     }
-                    RoundIconButton(Icons.Rounded.Info, "Details", { nav.navigate(DetailsRoute(current.loc.encode())) }, container = glass())
+                    // A vault item or archive entry is a temporary copy: its details would only describe the copy.
+                    if (!temp) RoundIconButton(Icons.Rounded.Info, "Details", { nav.navigate(DetailsRoute(current.loc.encode())) }, container = glass())
                 }
 
                 Column(
@@ -214,9 +216,12 @@ fun PhotoScreen(nav: NavController, loc: String) {
                                 Toast.makeText(context, "Rotation is just for viewing.", Toast.LENGTH_SHORT).show()
                             }
                         })
-                        ToolbarAction(Icons.Rounded.Edit, "Edit in Gallery", enabled = isLocal, onClick = { (current.loc as? LocalLoc)?.let { Opener.editInGallery(context, it) } })
-                        ToolbarAction(Icons.Rounded.Lock, "To vault", enabled = isLocal, onClick = { Opener.toVault(nav, listOf(current.loc)) })
-                        ToolbarAction(Icons.Rounded.DeleteOutline, "Trash", tint = cs.primary, onClick = { trash(listOf(current.loc)) })
+                        // Editing, hiding or trashing a temporary copy would only touch the copy, so those stay off.
+                        if (!temp) {
+                            ToolbarAction(Icons.Rounded.Edit, "Edit in Gallery", enabled = isLocal, onClick = { (current.loc as? LocalLoc)?.let { Opener.editInGallery(context, it) } })
+                            ToolbarAction(Icons.Rounded.Lock, "To vault", enabled = isLocal, onClick = { Opener.toVault(nav, listOf(current.loc)) })
+                            ToolbarAction(Icons.Rounded.DeleteOutline, "Trash", tint = cs.primary, onClick = { trash(listOf(current.loc)) })
+                        }
                     }
                 }
             }

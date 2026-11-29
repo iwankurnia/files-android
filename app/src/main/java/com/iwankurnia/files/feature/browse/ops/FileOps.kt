@@ -382,6 +382,8 @@ object FileOps {
      */
     fun placeName(context: Context, loc: Loc, forTitle: Boolean = false): String = when (loc) {
         is LocalLoc -> {
+            // A copy the app made in its cache (vault item, archive entry, network file): name where it came from.
+            com.iwankurnia.files.core.data.TempCopies.kindOf(context, loc)?.let { return it.label }
             val volume = runCatching { Volumes.list(context) }.getOrDefault(emptyList()).firstOrNull { it.path == loc.path.trimEnd('/') }
             when {
                 volume == null -> loc.name

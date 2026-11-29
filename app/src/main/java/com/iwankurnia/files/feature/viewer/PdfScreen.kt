@@ -289,7 +289,9 @@ private fun PdfContent(nav: NavController, vm: PdfVm) {
                     ToolbarAction(Icons.Rounded.GridView, "Pages", onClick = { showPages = true })
                     ToolbarAction(Icons.Rounded.DarkMode, "Dark pages", onClick = { vm.dark = !vm.dark }, selected = vm.dark)
                     ToolbarAction(Icons.Rounded.Share, "Share", enabled = vm.loc is LocalLoc, onClick = { vm.loc?.let { Opener.share(context, listOf(it)) } })
-                    ToolbarAction(Icons.Rounded.Info, "Details", onClick = { vm.loc?.let { nav.navigate(DetailsRoute(it.encode())) } })
+                    if (!com.iwankurnia.files.core.data.TempCopies.isTemp(context, vm.loc)) {
+                        ToolbarAction(Icons.Rounded.Info, "Details", onClick = { vm.loc?.let { nav.navigate(DetailsRoute(it.encode())) } })
+                    }
                 }
             }
         }
