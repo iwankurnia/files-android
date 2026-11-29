@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Files only talks to Iwan's own servers on his own network. Some home WebDAV servers speak plain
+    HTTP, which Android blocks by default, so cleartext is allowed (the Add a location form marks
+    HTTP as "Not encrypted: only for servers on your own Wi-Fi"). Trust stays the system's own CAs;
+    a self-made WebDAV certificate is trusted per location by its pinned fingerprint, in code.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

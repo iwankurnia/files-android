@@ -26,6 +26,13 @@ sshj = "0.39.0"
 okhttp = "4.12.0"
 # Send to PC: a small embedded HTTP(S) server.
 nanohttpd = "2.3.1"
+# Full BouncyCastle: sshj needs it on Android (the platform "BC" is stripped); bcpkix makes the
+# Send to PC certificate when the Android Keystore one cannot serve TLS.
+bouncycastle = "1.79"
+# Send to PC: the QR code of the address.
+zxing = "3.5.3"
+# Tests: a real XmlPullParser (the one Android itself ships) for the WebDAV PROPFIND parser.
+kxml2 = "2.3.0"
 junit = "4.13.2"
 
 [libraries]
@@ -59,6 +66,10 @@ smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
 sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 nanohttpd = { group = "org.nanohttpd", name = "nanohttpd", version.ref = "nanohttpd" }
+bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
