@@ -5,7 +5,7 @@
 # - Running it by hand (Actions → release → Run workflow) is a dry run: the same build, with the
 #   APK kept as a workflow artifact for 7 days and no release created.
 #
-# Signing: the APK is signed with the same debug keystore as local builds (secret
+# Signing: the shrunk release APK is signed with the same debug keystore as local builds (secret
 # DEBUG_KEYSTORE_BASE64), so the phone accepts each release as an update. Tag builds refuse to
 # run without it.
 
@@ -66,7 +66,7 @@ jobs:
           echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
 
       - name: Test and build
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --console=plain
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --console=plain
 
       - name: Check APK
         id: apk
@@ -74,7 +74,7 @@ jobs:
           CODE: ${{ steps.version.outputs.code }}
           NAME: ${{ steps.version.outputs.name }}
         run: |
-          apk=app/build/outputs/apk/debug/app-debug.apk
+          apk=app/build/outputs/apk/release/app-release.apk
           aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           badging=$("$aapt2" dump badging "$apk" | sed -n 1p)
           echo "$badging"

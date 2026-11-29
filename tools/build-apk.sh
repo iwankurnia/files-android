@@ -33,8 +33,8 @@ CODE=$(sed -n 's/^buildNumber=//p' version.properties)
 NAME="$(sed -n 's/^marketingVersion=//p' version.properties).$CODE"
 
 say "Build $NAME ($CODE)"
-./gradlew :app:assembleDebug --console=plain -q
-APK=app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease --console=plain -q
+APK=app/build/outputs/apk/release/app-release.apk
 
 AAPT2=$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort | tail -1)
 [[ -x "$AAPT2" ]] || die "aapt2 not found under the Android SDK build-tools"

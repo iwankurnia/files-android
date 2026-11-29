@@ -31,7 +31,13 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinking: a debug build is debuggable and unshrunk, so Compose runs slowly
+            // (cold start ~8-10 s on the emulator) and the APK is ~88 MB. Signed with the same
+            // debug key as Gallery and Weather: installs over debug builds, and Gallery's
+            // signature permission for the shared vault still matches.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
