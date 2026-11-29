@@ -288,6 +288,87 @@ class ArchiveTest {
         return out
     }
 
+    // ---- review fixes: folder totals, card-safe names, space, vault sessions ----
+
+    @Test fun folderTotalsAreCountedOnceAndMatchTheFiles() {
+        val items = listOf(
+            ArchiveItem(0, "a/b/c.txt", "a/b/c.txt", ItemKind.FILE, 10, 4, encrypted = true),
+            ArchiveItem(1, "a/d.txt", "a/d.txt", ItemKind.FILE, 5, 2),
+            ArchiveItem(2, "e.txt", "e.txt", ItemKind.FILE, -1, -1),
+            ArchiveItem(3, "a/empty/", "a/empty", ItemKind.DIR, 0),
+        )
+        val idx = ArchiveIndex(items)
+        val top = idx.level("")
+        assertEquals(listOf("a", "e.txt"), top.map { it.name })
+        val a = top[0]
+        assertEquals(15L, a.size)
+        assertEquals(6L, a.packedSize)
+        assertEquals(2, a.fileCount)
+        assertTrue(a.encrypted)
+        val inA = idx.level("a")
+        assertEquals(listOf("b", "empty", "d.txt"), inA.map { it.name })
+        assertEquals(1, inA[0].fileCount)
+        assertTrue(inA[0].encrypted)
+        assertEquals(0, inA[1].fileCount)
+        assertFalse(inA[1].encrypted)
+        assertEquals(3, idx.fileCountUnder(""))
+        assertEquals(2, idx.fileCountUnder("a"))
+        assertEquals(0, idx.fileCountUnder("a/empty"))
+        // The same numbers the slow walk over every file gives.
+        for (folder in listOf("a", "a/b", "a/empty")) {
+            assertEquals(idx.filesUnder(folder).size, idx.fileCountUnder(folder))
+        }
+    }
+
+    @Test fun namesAreMadeSafeForCardsAndUsbDrives() {
+        assertEquals("notes.txt", ArchivePaths.safeSegment("notes.txt"))
+        assertEquals("Q&A_ part 1_.txt", ArchivePaths.safeSegment("Q&A: part 1?.txt"))
+        assertEquals("a_b_c_d_e_f_g", ArchivePaths.safeSegment("a*b\"c<d>e|f\\g"))
+        assertEquals("_tab", ArchivePaths.safeSegment("\u0009tab"))
+        assertEquals("name", ArchivePaths.safeSegment("name. ."))
+        assertEquals("_", ArchivePaths.safeSegment("..."))
+        val long = ArchivePaths.safeSegment("a".repeat(300) + ".jpg")
+        assertEquals(255, long.toByteArray().size)
+        assertTrue(long.endsWith(".jpg"))
+        val wide = ArchivePaths.safeSegment("é".repeat(200) + ".png")
+        assertTrue(wide.toByteArray().size <= 255)
+        assertTrue(wide.endsWith(".png"))
+        assertEquals("é".repeat(125) + ".png", wide)
+    }
+
+    @Test fun unsafeNamesNoLongerSpoilTheExtraction() {
+        val f = zip("q.zip", listOf("Q&A: part 1?.txt" to "one".toByteArray(), "dir:x/b.txt" to "two".toByteArray()))
+        val dest = File(tmp.root, "fat")
+        val r = extractAll(f, ArchiveFormat.ZIP, dest)
+        assertEquals(2, r.written.size)
+        assertEquals("one", File(dest, "Q&A_ part 1_.txt").readText())
+        assertEquals("two", File(dest, "dir_x/b.txt").readText())
+    }
+
+    @Test fun extractionNeedsRoomWithAMargin() {
+        val idx = ArchiveIndex(listOf(ArchiveItem(0, "a.bin", "a.bin", ItemKind.FILE, 1_000)))
+        val plan = ExtractPlan.of(idx, null, "")
+        assertTrue(plan.fitsIn(1_000 + ExtractPlan.SPACE_MARGIN))
+        assertFalse(plan.fitsIn(999 + ExtractPlan.SPACE_MARGIN))
+        assertFalse(plan.fitsIn(0))
+    }
+
+    @Test fun lockingForgetsOnlyTheVaultsArchives() {
+        val vault = File(tmp.root, "cache/vault-open")
+        val inVault = File(vault, "id1/photos.zip").absolutePath + ":10:20"
+        val elsewhere = File(tmp.root, "Download/photos.zip").absolutePath + ":10:20"
+        val idx = ArchiveIndex(emptyList())
+        ArchiveSessions.putIndex(inVault, idx)
+        ArchiveSessions.setPassword(inVault, "secret")
+        ArchiveSessions.putIndex(elsewhere, idx)
+        ArchiveSessions.setPassword(elsewhere, "other")
+        ArchiveSessions.forgetUnder(vault)
+        assertNull(ArchiveSessions.index(inVault))
+        assertNull(ArchiveSessions.password(inVault))
+        assertEquals(idx, ArchiveSessions.index(elsewhere))
+        assertEquals("other", ArchiveSessions.password(elsewhere))
+    }
+
     private inline fun <reified T : Throwable> assertThrows(block: () -> Unit) {
         try {
             block()

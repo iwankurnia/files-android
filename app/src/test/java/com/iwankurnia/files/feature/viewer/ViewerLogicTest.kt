@@ -180,4 +180,104 @@ class ViewerLogicTest {
             ApkLogic.abis(sequenceOf("lib/x86_64/a.so", "lib/armeabi-v7a/a.so", "classes.dex", "lib/arm64-v8a/a.so", "lib/arm64-v8a/b.so")),
         )
     }
+
+    // ---- reading to the end, saving through a temp file ----
+
+    /** Hands out at most [step] bytes per read, like a slow network stream. */
+    private class Trickle(private val data: ByteArray, private val step: Int) : java.io.InputStream() {
+        private var pos = 0
+        override fun read(): Int = if (pos < data.size) data[pos++].toInt() and 0xFF else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (pos >= data.size) return -1
+            val n = minOf(len, step, data.size - pos)
+            System.arraycopy(data, pos, b, off, n)
+            pos += n
+            return n
+        }
+    }
+
+    private fun content(n: Int) = ByteArray(n) { (it % 251).toByte() }
+
+    @Test fun readsToTheEndWhateverTheListedSize() {
+        val data = content(100_000)
+        // A WebDAV listing without a length says 0; the file is still read in full.
+        for (hint in listOf(0L, -1L, 10L, 100_000L, 5_000_000L)) {
+            val r = TextLogic.readCapped(Trickle(data, 777), limit = 1_000_000, sizeHint = hint)
+            assertEquals("hint $hint", 100_000, r.length)
+            assertFalse(r.truncated)
+            assertTrue(data.contentEquals(r.bytes.copyOf(r.length)))
+        }
+        val empty = TextLogic.readCapped(Trickle(ByteArray(0), 10), limit = 1000, sizeHint = 0)
+        assertEquals(0, empty.length)
+        assertFalse(empty.truncated)
+    }
+
+    @Test fun truncatedOnlyWhenMoreFollowsTheLimit() {
+        val exact = TextLogic.readCapped(Trickle(content(4096), 100), limit = 4096, sizeHint = 4096)
+        assertEquals(4096, exact.length)
+        assertFalse(exact.truncated)
+        val over = TextLogic.readCapped(Trickle(content(4097), 100), limit = 4096, sizeHint = 10)
+        assertEquals(4096, over.length)
+        assertTrue(over.truncated)
+        assertTrue(content(4096).contentEquals(over.bytes.copyOf(over.length)))
+    }
+
+    @Test fun saveGoesThroughAHiddenSiblingUnlessTheBackendReplacesWhole() {
+        assertEquals(
+            "/storage/emulated/0/Documents/.notes.txt.ab12cd34.saving",
+            TextLogic.saveTempPath("/storage/emulated/0/Documents/notes.txt", "notes.txt", "ab12cd34", direct = false),
+        )
+        // At the top of a network share.
+        assertEquals("/.todo.md.t0k3n.saving", TextLogic.saveTempPath("/todo.md", "todo.md", "t0k3n", direct = false))
+        // WebDAV PUT already replaces the file whole.
+        assertEquals(null, TextLogic.saveTempPath("/share/a.txt", "a.txt", "x", direct = true))
+        // A name near the limit still gives a temp name that fits in 255 bytes.
+        val long = "é".repeat(120) + ".txt"
+        val temp = TextLogic.saveTempPath("/d/$long", long, "ab12cd34", direct = false)!!
+        assertEquals("/d/.files-ab12cd34.saving", temp)
+        assertTrue(temp.substringAfterLast('/').toByteArray().size <= 255)
+    }
+
+    // ---- long lines ----
+
+    @Test fun shortLinesAreOneRowEach() {
+        val rows = TextRows(listOf("a", "", "bc"), chunk = 10)
+        assertEquals(3, rows.count)
+        assertEquals(2, rows.line(2))
+        assertEquals(0, rows.start(2))
+        assertEquals(2, rows.end(2))
+        assertEquals(1, rows.rowOf(1, 0))
+    }
+
+    @Test fun longLinesAreCutIntoRows() {
+        val long = "x".repeat(25)
+        val rows = TextRows(listOf("first", long, "", "last"), chunk = 10)
+        // first, 3 rows for the long one, the empty line, last.
+        assertEquals(6, rows.count)
+        assertEquals(listOf(0, 1, 1, 1, 2, 3), (0 until rows.count).map { rows.line(it) })
+        assertEquals(listOf(0, 0, 10, 20, 0, 0), (0 until rows.count).map { rows.start(it) })
+        assertEquals(listOf(5, 10, 20, 25, 0, 4), (0 until rows.count).map { rows.end(it) })
+        assertEquals(1, rows.rowOf(1, 0))
+        assertEquals(2, rows.rowOf(1, 10))
+        assertEquals(3, rows.rowOf(1, 24))
+        assertEquals(5, rows.rowOf(3, 2))
+    }
+
+    @Test fun rowsNeverSplitASurrogatePair() {
+        val emoji = "😀"
+        val line = "123456789$emoji" + "abc"
+        val rows = TextRows(listOf(line), chunk = 10)
+        assertEquals(9, rows.end(0))
+        assertEquals(emoji + "abc", line.substring(rows.start(1), rows.end(1)))
+    }
+
+    // ---- artwork ----
+
+    @Test fun artworkIsDecodedNearItsShownSize() {
+        assertEquals(1, MediaLogic.sampleSize(500, 500, 512))
+        assertEquals(1, MediaLogic.sampleSize(1000, 1000, 512))
+        assertEquals(2, MediaLogic.sampleSize(1024, 1024, 512))
+        assertEquals(4, MediaLogic.sampleSize(3000, 2400, 512))
+        assertEquals(1, MediaLogic.sampleSize(0, 0, 512))
+    }
 }

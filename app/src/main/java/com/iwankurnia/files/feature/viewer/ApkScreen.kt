@@ -73,6 +73,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -89,6 +90,7 @@ import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.groupShape
 import com.iwankurnia.files.feature.browse.ops.FileOps
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import com.iwankurnia.files.nav.ArchiveRoute
 import com.iwankurnia.files.nav.Opener
 import kotlinx.coroutines.CancellationException
@@ -105,8 +107,10 @@ fun ApkScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val vm: ApkVm = viewModel(key = "apk:$loc") { ApkVm(app, runCatching { decodeLoc(loc) }.getOrNull()) }
+    VaultCopyGuard(nav, vm.loc)
     val cs = MaterialTheme.colorScheme
     var explainUnknown by remember { mutableStateOf(false) }
+    val back = dropUnlessResumed { nav.popBackStack() }
 
     // Back from the installer or the "unknown apps" setting: look again.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -159,7 +163,7 @@ fun ApkScreen(nav: NavController, loc: String) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item(key = "back") { BackButton(onClick = { nav.popBackStack() }) }
+            item(key = "back") { BackButton(onClick = back) }
             item(key = "head") { ApkHeader(vm) }
             if (info == null) {
                 item(key = "unreadable") {
@@ -412,7 +416,7 @@ internal class ApkVm(app: Application, val loc: Loc?) : AndroidViewModel(app) {
             }
             phase = ApkPhase.Loading
             file = f
-            size = f.length()
+            size = withContext(Dispatchers.IO) { f.length() }
             folder = withContext(Dispatchers.IO) { l.parent()?.let { FileOps.placeName(app, it) }.orEmpty() }
             info = withContext(Dispatchers.IO) { runCatching { read(f) }.getOrNull() }
             phase = ApkPhase.Ready

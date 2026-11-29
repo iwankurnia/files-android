@@ -90,6 +90,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
@@ -112,6 +113,7 @@ import com.iwankurnia.files.core.model.NetLoc
 import com.iwankurnia.files.core.model.decodeLoc
 import com.iwankurnia.files.core.ui.formatDuration
 import com.iwankurnia.files.feature.browse.ops.FileOps
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -133,6 +135,7 @@ fun VideoScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val vm: VideoVm = viewModel(key = "video:$loc") { VideoVm(app, runCatching { decodeLoc(loc) }.getOrNull()) }
+    VaultCopyGuard(nav, vm.loc)
     val dark = remember(context) { runCatching { dynamicDarkColorScheme(context) }.getOrNull() }
     if (dark != null) {
         MaterialTheme(colorScheme = dark, typography = MaterialTheme.typography) { VideoContent(nav, vm) }
@@ -152,6 +155,7 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
     val view = LocalView.current
     val config = LocalConfiguration.current
 
+    val close = dropUnlessResumed { nav.popBackStack() }
     var controls by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var locked by remember { mutableStateOf(false) }
@@ -310,7 +314,7 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        GlassCircle(Icons.AutoMirrored.Rounded.ArrowBack, "Close") { nav.popBackStack() }
+                        GlassCircle(Icons.AutoMirrored.Rounded.ArrowBack, "Close", onClick = close)
                         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
                             Text(vm.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(vm.subtitleLine(), fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -468,7 +472,7 @@ private fun setVolume(context: Context, v: Float) {
 }
 
 @OptIn(UnstableApi::class)
-internal class VideoVm(app: Application, private val loc: Loc?) : AndroidViewModel(app) {
+internal class VideoVm(app: Application, val loc: Loc?) : AndroidViewModel(app) {
     val player: ExoPlayer = newPlayer(app, music = false)
     val name: String = loc?.name.orEmpty()
     var playing by mutableStateOf(false)

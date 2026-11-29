@@ -27,6 +27,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
 
+private const val TOO_BIG = "This archive needs more memory than the phone can give it."
+
 /** Opens an archive file of a known format. Throws the exceptions in ArchiveModel.kt. */
 object ArchiveReaders {
     fun open(file: File, format: ArchiveFormat, password: String?): ArchiveReader = when (format) {
@@ -40,6 +42,23 @@ object ArchiveReaders {
     /** Lists an archive. */
     fun index(file: File, format: ArchiveFormat, password: String?): ArchiveIndex =
         open(file, format, password).use { ArchiveIndex(it.items) }
+
+    /**
+     * The most an xz or 7z (LZMA) decoder may take, in KiB: a third of the app's heap. An archive
+     * made with a bigger dictionary fails with a memory-limit error instead of OutOfMemoryError.
+     */
+    internal val memoryLimitKb: Int
+        get() = (Runtime.getRuntime().maxMemory() / 1024 / 3).coerceIn(16L * 1024, Int.MAX_VALUE.toLong()).toInt()
+
+    /** True when [e] (or a cause) is a decoder refusing to go over [memoryLimitKb]. */
+    fun isMemoryLimit(e: Throwable): Boolean {
+        var c: Throwable? = e
+        while (c != null) {
+            if (c is org.apache.commons.compress.MemoryLimitException || c is org.tukaani.xz.MemoryLimitException) return true
+            c = c.cause
+        }
+        return false
+    }
 
     internal fun copy(input: InputStream, out: OutputStream) {
         val buf = ByteArray(64 * 1024)
@@ -97,15 +116,17 @@ private class ZipReader(file: File, private val password: String?) : ArchiveRead
 private class SevenZReader(file: File, private val password: String?) : ArchiveReader {
     override val format = ArchiveFormat.SEVEN_Z
     private val sz: SevenZFile = try {
-        SevenZFile.builder().setFile(file).apply { if (password != null) setPassword(password.toCharArray()) }.get()
+        SevenZFile.builder().setFile(file).setMaxMemoryLimitKb(ArchiveReaders.memoryLimitKb)
+            .apply { if (password != null) setPassword(password.toCharArray()) }.get()
     } catch (e: PasswordRequiredException) {
         throw PasswordNeededException()
     } catch (e: IOException) {
+        if (ArchiveReaders.isMemoryLimit(e)) throw BadArchiveException(TOO_BIG)
         // Encrypted names with the wrong password read as garbage.
         if (password != null) throw WrongPasswordException()
         throw BadArchiveException("This doesn't look like a 7z file, or it is damaged.")
     } catch (e: OutOfMemoryError) {
-        throw BadArchiveException("This 7z file needs more memory than the phone can give it.")
+        throw BadArchiveException(TOO_BIG)
     }
 
     private val entries: List<SevenZArchiveEntry> = sz.entries.toList()
@@ -115,7 +136,7 @@ private class SevenZReader(file: File, private val password: String?) : ArchiveR
      * is read, so a second, password-less copy reads one byte of the first file to find out.
      */
     private val contentEncrypted: Boolean = try {
-        SevenZFile.builder().setFile(file).get().use { probe ->
+        SevenZFile.builder().setFile(file).setMaxMemoryLimitKb(ArchiveReaders.memoryLimitKb).get().use { probe ->
             while (true) {
                 val e = probe.nextEntry ?: break
                 if (e.hasStream() && e.size > 0) {
@@ -167,6 +188,7 @@ private class SevenZReader(file: File, private val password: String?) : ArchiveR
                 throw PasswordNeededException()
             } catch (x: IOException) {
                 ourOwn(x)?.let { throw it }
+                if (ArchiveReaders.isMemoryLimit(x)) throw BadArchiveException(TOO_BIG)
                 if (item.encrypted) throw WrongPasswordException()
                 throw x
             }
@@ -242,7 +264,7 @@ private class TarReader(private val file: File, override val format: ArchiveForm
         val decompressed: InputStream = try {
             when (format) {
                 ArchiveFormat.TAR_GZ -> GzipCompressorInputStream(raw, true)
-                ArchiveFormat.TAR_XZ -> XZCompressorInputStream(raw, true)
+                ArchiveFormat.TAR_XZ -> XZCompressorInputStream(raw, true, ArchiveReaders.memoryLimitKb)
                 ArchiveFormat.TAR_BZ2 -> BZip2CompressorInputStream(raw, true)
                 else -> raw
             }
@@ -265,6 +287,7 @@ private class TarReader(private val file: File, override val format: ArchiveForm
     } catch (e: BadArchiveException) {
         throw e
     } catch (e: IOException) {
+        if (ArchiveReaders.isMemoryLimit(e)) throw BadArchiveException(TOO_BIG)
         throw BadArchiveException("This ${format.label} file is damaged or wasn't fully downloaded.")
     }
 
@@ -333,7 +356,7 @@ private class SingleFileReader(private val file: File, override val format: Arch
         val input: InputStream = try {
             when (format) {
                 ArchiveFormat.GZ -> GzipCompressorInputStream(raw, true)
-                ArchiveFormat.XZ -> XZCompressorInputStream(raw, true)
+                ArchiveFormat.XZ -> XZCompressorInputStream(raw, true, ArchiveReaders.memoryLimitKb)
                 else -> BZip2CompressorInputStream(raw, true)
             }
         } catch (e: IOException) {

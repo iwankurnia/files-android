@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -91,9 +90,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.iwankurnia.files.core.data.FileSource
 import com.iwankurnia.files.core.data.Sources
 import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
@@ -106,14 +107,24 @@ import com.iwankurnia.files.core.ui.RoundIconButton
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.formatCount
 import com.iwankurnia.files.feature.browse.ops.FileOps
+import com.iwankurnia.files.feature.network.source.webdav.WebDavSource
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
+import com.iwankurnia.files.feature.vault.VaultModule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.UUID
 
 private const val EDIT_LIMIT = 5L * 1000 * 1000
 private const val READ_LIMIT = 16L * 1000 * 1000
+
+/** A line longer than this opens read-only: the editor lays out a line as one block. */
+private const val EDIT_LINE_LIMIT = 20_000
 private val CodeSize = 13.5.sp
 private val CodeLine = 23.6.sp
 
@@ -123,8 +134,10 @@ fun TextScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val vm: TextVm = viewModel(key = "text:$loc") { TextVm(app, runCatching { decodeLoc(loc) }.getOrNull()) }
+    VaultCopyGuard(nav, vm.loc)
     val cs = MaterialTheme.colorScheme
     var confirmDiscard by remember { mutableStateOf(false) }
+    val close = dropUnlessResumed { nav.popBackStack() }
 
     when (val p = vm.phase) {
         TextPhase.Loading -> {
@@ -143,7 +156,7 @@ fun TextScreen(nav: NavController, loc: String) {
         when {
             dirty -> confirmDiscard = true
             vm.editing -> vm.editing = false
-            else -> nav.popBackStack()
+            else -> close()
         }
     }
     BackHandler(enabled = vm.editing || vm.finding) {
@@ -314,15 +327,18 @@ private fun ReadBody(vm: TextVm) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    // Very long lines are cut into several rows, so no single Text lays out megabytes.
+    val rows = remember(vm.lines) { TextRows(vm.lines) }
     LaunchedEffect(vm.current, vm.matches) {
         val m = vm.matches.getOrNull(vm.current) ?: return@LaunchedEffect
+        val item = rows.rowOf(m.line, m.start) + 1
         val first = state.firstVisibleItemIndex
         val last = state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
-        if (m.line + 1 <= first || m.line + 1 >= last - 2) state.animateScrollToItem((m.line + 1 - 4).coerceAtLeast(0))
+        if (item <= first || item >= last - 2) state.animateScrollToItem((item - 4).coerceAtLeast(0))
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val longest = remember(vm.lines) { TextLogic.longest(vm.lines).coerceAtMost(4000) }
+        val longest = remember(vm.lines) { TextLogic.longest(vm.lines).coerceAtMost(TextRows.CHUNK) }
         val contentW = if (vm.wrap) maxWidth else maxOf(maxWidth, gutter + 12.dp + with(density) { (charW * longest).toDp() } + 40.dp)
         val hs = rememberScrollState()
         Box(if (vm.wrap) Modifier.fillMaxSize() else Modifier.fillMaxSize().horizontalScroll(hs)) {
@@ -334,18 +350,24 @@ private fun ReadBody(vm: TextVm) {
                 item(key = "note") {
                     vm.readOnlyNote?.let { NoteCard(it, accent = false, modifier = Modifier.padding(bottom = 12.dp).width(maxWidthOf(vm.wrap, contentW, this@BoxWithConstraints.maxWidth) - 40.dp)) }
                 }
-                itemsIndexed(vm.lines, key = { i, _ -> i }) { i, line ->
-                    val matchesHere = vm.matchesByLine[i]
+                items(rows.count, key = { it }) { r ->
+                    val i = rows.line(r)
+                    val start = rows.start(r)
+                    val full = vm.lines[i]
+                    val end = rows.end(r)
+                    val line = if (start == 0 && end == full.length) full else full.substring(start, end)
+                    val heading = start == 0 && TextLogic.isHeading(line)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            (i + 1).toString(), style = style, color = cs.outline, textAlign = TextAlign.End,
+                            // The number only on a line's first row.
+                            if (start == 0) (i + 1).toString() else "", style = style, color = cs.outline, textAlign = TextAlign.End,
                             modifier = Modifier.width(gutter),
                         )
                         Text(
-                            text = annotate(line, matchesHere, vm.matches.getOrNull(vm.current), cs.primaryContainer, cs.onPrimaryContainer, cs.primary, cs.onPrimary),
+                            text = annotate(line, start, vm.matchesByLine[i], vm.matches.getOrNull(vm.current), cs.primaryContainer, cs.onPrimaryContainer, cs.primary, cs.onPrimary),
                             style = style.copy(
-                                color = if (TextLogic.isHeading(line)) cs.primary else cs.onSurface,
-                                fontWeight = if (TextLogic.isHeading(line)) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (heading) cs.primary else cs.onSurface,
+                                fontWeight = if (heading) FontWeight.SemiBold else FontWeight.Normal,
                             ),
                             softWrap = vm.wrap,
                             maxLines = if (vm.wrap) Int.MAX_VALUE else 1,
@@ -360,8 +382,10 @@ private fun ReadBody(vm: TextVm) {
 
 private fun maxWidthOf(wrap: Boolean, content: Dp, screen: Dp): Dp = if (wrap) content else screen
 
+/** [line] is a row starting at character [offset] of its file line; [here] are that line's matches. */
 private fun annotate(
     line: String,
+    offset: Int,
     here: List<TextLogic.Match>?,
     current: TextLogic.Match?,
     hit: androidx.compose.ui.graphics.Color,
@@ -373,8 +397,11 @@ private fun annotate(
     return buildAnnotatedString {
         append(line)
         for (m in here) {
+            val s = m.start - offset
+            val e = (m.end - offset).coerceAtMost(line.length)
+            if (e <= 0 || s >= line.length) continue
             val isCur = m == current
-            addStyle(SpanStyle(background = if (isCur) cur else hit, color = if (isCur) onCur else onHit), m.start, m.end.coerceAtMost(line.length))
+            addStyle(SpanStyle(background = if (isCur) cur else hit, color = if (isCur) onCur else onHit), s.coerceAtLeast(0), e)
         }
     }
 }
@@ -455,7 +482,7 @@ internal sealed interface TextPhase {
     data class Failed(val message: String) : TextPhase
 }
 
-internal class TextVm(app: Application, private val loc: Loc?) : AndroidViewModel(app) {
+internal class TextVm(app: Application, val loc: Loc?) : AndroidViewModel(app) {
     var phase by mutableStateOf<TextPhase>(TextPhase.Loading)
         private set
     var lines by mutableStateOf(listOf(""))
@@ -506,23 +533,23 @@ internal class TextVm(app: Application, private val loc: Loc?) : AndroidViewMode
                 withContext(Dispatchers.IO) {
                     val source = Sources.of(l)
                     val entry = source.stat(l.path) ?: throw java.io.IOException("${l.name} is no longer there.")
-                    size = entry.size
                     folder = l.parent()?.let { FileOps.placeName(app, it) }.orEmpty()
-                    val limit = minOf(entry.size, READ_LIMIT).toInt()
-                    val bytes = ByteArray(limit)
-                    val n = source.openRead(l.path).use { readUpTo(it, bytes) }
-                    val truncated = entry.size > n
-                    val enc = TextLogic.detect(bytes, n, truncated)
-                    val text = TextLogic.decode(bytes, n, enc)
+                    // Read to the end of the file, not to the size the listing gave (it may be 0 or stale).
+                    val read = source.openRead(l.path).use { TextLogic.readCapped(it, READ_LIMIT.toInt(), entry.size) }
+                    val n = read.length
+                    size = if (read.truncated) maxOf(entry.size, n.toLong()) else n.toLong()
+                    val enc = TextLogic.detect(read.bytes, n, read.truncated)
+                    val text = TextLogic.decode(read.bytes, n, enc)
                     encoding = enc
                     ending = TextLogic.lineEnding(text)
                     endsWithBreak = text.endsWith("\n")
-                    lines = TextLogic.lines(text)
+                    val split = TextLogic.lines(text)
+                    lines = split
                     readOnlyNote = when {
-                        truncated -> "This file is over 5 MB, so it opens read-only. Showing the first ${formatBytes(n.toLong())}."
-                        entry.size > EDIT_LIMIT -> "This file is over 5 MB, so it opens read-only."
+                        read.truncated -> "This file is over 5 MB, so it opens read-only. Showing the first ${formatBytes(n.toLong())}."
+                        n > EDIT_LIMIT -> "This file is over 5 MB, so it opens read-only."
                         else -> null
-                    }
+                    } ?: copyNote(l) ?: if (TextLogic.longest(split) > EDIT_LINE_LIMIT) "This file has very long lines, so it opens read-only." else null
                 }
                 phase = TextPhase.Ready
             } catch (e: CancellationException) {
@@ -535,14 +562,21 @@ internal class TextVm(app: Application, private val loc: Loc?) : AndroidViewMode
         }
     }
 
-    private fun readUpTo(input: InputStream, buf: ByteArray): Int {
-        var total = 0
-        while (total < buf.size) {
-            val n = input.read(buf, total, buf.size - total)
-            if (n < 0) break
-            total += n
+    /**
+     * Copies in the app's cache (an archive entry, a decrypted vault file) open read-only: a save
+     * would only change the copy, which is thrown away.
+     */
+    private fun copyNote(l: Loc): String? {
+        if (l !is LocalLoc) return null
+        val app = getApplication<Application>()
+        fun under(dir: File) = l.path.startsWith(dir.absolutePath + "/")
+        return when {
+            under(File(app.cacheDir, "archive-open")) || under(VaultModule.openArchiveEntriesDir(app)) ->
+                "This is a copy from inside an archive, so it opens read-only. Changes can't go back into the archive."
+            under(VaultModule.openCopiesDir(app)) -> "This is a copy from the vault, so it opens read-only. Take it out of the vault to edit it."
+            under(app.cacheDir) -> "This is a temporary copy, so it opens read-only."
+            else -> null
         }
-        return total
     }
 
     fun startEdit() {
@@ -570,9 +604,16 @@ internal class TextVm(app: Application, private val loc: Loc?) : AndroidViewMode
         val text = edit.text.toString()
         viewModelScope.launch {
             try {
-                val used = withContext(Dispatchers.IO) {
+                // A save that has started finishes even if the screen closes meanwhile.
+                val used = withContext(NonCancellable + Dispatchers.IO) {
                     val (bytes, used) = TextLogic.encode(if (ending == "\r\n") text.replace("\n", "\r\n") else text, encoding)
-                    Sources.of(l).openWrite(l.path).use { it.write(bytes) }
+                    val source = Sources.of(l)
+                    val temp = TextLogic.saveTempPath(l.path, l.name, UUID.randomUUID().toString().take(8), direct = source is WebDavSource)
+                    if (temp == null) {
+                        source.openWrite(l.path).use { it.write(bytes) }
+                    } else {
+                        replaceWith(source, l, temp, bytes)
+                    }
                     size = bytes.size.toLong()
                     used
                 }
@@ -595,6 +636,32 @@ internal class TextVm(app: Application, private val loc: Loc?) : AndroidViewMode
             } finally {
                 saving = false
             }
+        }
+    }
+
+    /**
+     * Writes the new version to [temp] (next to the file, same source) and only once it is all
+     * there removes the old one and gives the new one its name. A failure while writing leaves the
+     * original as it was.
+     */
+    private suspend fun replaceWith(source: FileSource, l: Loc, temp: String, bytes: ByteArray) {
+        try {
+            source.openWrite(temp).use { out ->
+                out.write(bytes)
+                out.flush()
+                (out as? FileOutputStream)?.fd?.sync()
+            }
+            val written = source.stat(temp)?.size ?: -1L
+            if (written >= 0 && written != bytes.size.toLong()) throw IOException("the new version came out short")
+            source.delete(l.path)
+        } catch (e: Exception) {
+            runCatching { source.delete(temp) }
+            throw e
+        }
+        try {
+            source.rename(temp, l.name)
+        } catch (e: Exception) {
+            throw IOException("the new version is kept as ${temp.substringAfterLast('/')}, but it couldn't take the name ${l.name}")
         }
     }
 

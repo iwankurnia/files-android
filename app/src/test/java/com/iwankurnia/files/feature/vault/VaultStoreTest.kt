@@ -117,7 +117,19 @@ class VaultStoreTest {
         assertTrue(store.entries.value.isEmpty())
         assertTrue(vaultFiles().isEmpty())
         assertEquals(back.absolutePath, platform.scanned.last())
-        assertFalse(File(back.parentFile, ".${e.id}.vault-restore.tmp").exists())
+        assertTrue(back.parentFile!!.list()!!.none { it.endsWith(".vault-restore.tmp") })
+    }
+
+    @Test fun `a second take-out of the same item while one runs is refused`() {
+        val content = bytes(5000)
+        val store = newStore()
+        val e = store.add(file("Download/clip.bin", content))
+        var second: Throwable? = null
+        val back = store.takeOut(e.id) { if (second == null) second = runCatching { store.takeOut(e.id) }.exceptionOrNull() }
+        assertEquals("clip.bin is already being taken out.", second?.message)
+        assertArrayEquals(content, back.readBytes())
+        assertTrue(store.entries.value.isEmpty())
+        assertTrue(back.parentFile!!.list()!!.none { it.endsWith(".vault-restore.tmp") })
     }
 
     @Test fun `take out on a name clash adds a number`() {

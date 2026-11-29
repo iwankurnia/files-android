@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
@@ -101,7 +102,7 @@ fun ViewerMessage(nav: NavController, title: String, text: String, openElsewhere
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(cs.surface)) {
-        BackButton(onClick = { nav.popBackStack() }, modifier = Modifier.statusBarsPadding().padding(12.dp))
+        BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.statusBarsPadding().padding(12.dp))
         Column(
             Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -120,9 +121,10 @@ fun ViewerMessage(nav: NavController, title: String, text: String, openElsewhere
 @Composable
 fun FetchingScreen(nav: NavController, name: String, done: Long, total: Long) {
     val cs = MaterialTheme.colorScheme
+    val back = dropUnlessResumed { nav.popBackStack() }
     Box(Modifier.fillMaxSize().background(cs.surface)) {
-        BackButton(onClick = { nav.popBackStack() }, modifier = Modifier.statusBarsPadding().padding(12.dp))
-        FetchingCard(name, done, total, Modifier.align(Alignment.Center).padding(horizontal = 16.dp), onCancel = { nav.popBackStack() })
+        BackButton(onClick = back, modifier = Modifier.statusBarsPadding().padding(12.dp))
+        FetchingCard(name, done, total, Modifier.align(Alignment.Center).padding(horizontal = 16.dp), onCancel = back)
     }
 }
 

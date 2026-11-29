@@ -1,5 +1,6 @@
 package com.iwankurnia.files.feature.viewer
 
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.Charset
@@ -109,4 +110,116 @@ object TextLogic {
 
     /** The longest line, in characters (for the no-wrap width). */
     fun longest(lines: List<String>): Int = lines.maxOfOrNull { it.length } ?: 0
+
+    /** What [readCapped] got: the first [length] bytes of [bytes], and whether the file went on. */
+    class Read(val bytes: ByteArray, val length: Int, val truncated: Boolean)
+
+    /**
+     * Reads [input] to its end, keeping at most [limit] bytes. Never trusts a size from a listing
+     * ([sizeHint] only sizes the first buffer): a WebDAV server may say 0, and a file can grow
+     * after it was listed. [Read.truncated] is true when at least one more byte followed.
+     */
+    fun readCapped(input: InputStream, limit: Int, sizeHint: Long = -1): Read {
+        // Room for the size listed plus one byte, so a file of exactly that size needs no regrowth.
+        val first = (if (sizeHint in 0 until limit) maxOf(sizeHint + 1, 8L * 1024) else 64L * 1024).coerceIn(1L, limit.toLong().coerceAtLeast(1L))
+        var buf = ByteArray(first.toInt())
+        var n = 0
+        while (true) {
+            if (n == buf.size) {
+                if (n >= limit) break
+                buf = buf.copyOf(minOf(limit.toLong(), buf.size * 2L).toInt())
+            }
+            val r = input.read(buf, n, buf.size - n)
+            if (r < 0) return Read(buf, n, truncated = false)
+            n += r
+        }
+        // At the limit: one more byte means there is more than we show.
+        return Read(buf, n, truncated = input.read() >= 0)
+    }
+
+    /**
+     * Where Save writes first: a hidden file next to [path] (named after [name] and [token]),
+     * which then replaces the original once it is complete. Null when [direct]: the backend
+     * replaces files whole by itself (a WebDAV PUT), so the file is written in place.
+     */
+    fun saveTempPath(path: String, name: String, token: String, direct: Boolean): String? {
+        if (direct) return null
+        val dir = path.trimEnd('/').substringBeforeLast('/', "")
+        var temp = ".$name.$token.saving"
+        // Names are at most 255 bytes on every file system we write to.
+        if (temp.toByteArray(Charsets.UTF_8).size > 255) temp = ".files-$token.saving"
+        return "$dir/$temp"
+    }
+}
+
+/**
+ * The text viewer's rows: one per line, except that a line longer than [chunk] characters is cut
+ * into several rows, so no single Text lays out megabytes (a minified file is one huge line).
+ * Costs nothing extra when no line is that long.
+ */
+class TextRows(private val lines: List<String>, private val chunk: Int = CHUNK) {
+    private val lineOf: IntArray?
+    private val starts: IntArray?
+    val count: Int
+
+    init {
+        if (lines.none { it.length > chunk }) {
+            lineOf = null
+            starts = null
+            count = lines.size
+        } else {
+            var l = IntArray(lines.size + 16)
+            var s = IntArray(lines.size + 16)
+            var n = 0
+            for ((i, line) in lines.withIndex()) {
+                var start = 0
+                do {
+                    if (n == l.size) {
+                        l = l.copyOf(n * 2)
+                        s = s.copyOf(n * 2)
+                    }
+                    l[n] = i
+                    s[n] = start
+                    n++
+                    var end = minOf(line.length, start + chunk)
+                    // Never split a surrogate pair across two rows.
+                    if (end < line.length && end - 1 > start && Character.isHighSurrogate(line[end - 1])) end--
+                    start = end
+                } while (start < line.length)
+            }
+            lineOf = l
+            starts = s
+            count = n
+        }
+    }
+
+    /** The file line (from 0) that [row] shows. */
+    fun line(row: Int): Int = lineOf?.get(row) ?: row
+
+    /** Where [row] starts within its line. */
+    fun start(row: Int): Int = starts?.get(row) ?: 0
+
+    /** Where [row] ends within its line (exclusive). */
+    fun end(row: Int): Int {
+        val l = line(row)
+        return if (row + 1 < count && line(row + 1) == l) start(row + 1) else lines[l].length
+    }
+
+    /** The row showing character [offset] of [line]. */
+    fun rowOf(line: Int, offset: Int): Int {
+        val l = lineOf ?: return line
+        var lo = 0
+        var hi = count - 1
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (l[mid] < line) lo = mid + 1 else hi = mid
+        }
+        var row = lo
+        while (row + 1 < count && l[row + 1] == line && start(row + 1) <= offset) row++
+        return row
+    }
+
+    companion object {
+        const val CHUNK = 2_000
+    }
 }

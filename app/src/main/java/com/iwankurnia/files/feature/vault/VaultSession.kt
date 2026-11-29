@@ -26,10 +26,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -348,6 +350,27 @@ object VaultSession {
     fun screenShown() = visibleScreens.update { it + 1 }
 
     fun screenHidden() = visibleScreens.update { (it - 1).coerceAtLeast(0) }
+
+    private val copyViewers = MutableStateFlow(0)
+
+    /**
+     * A viewer is showing a decrypted copy (VaultCopyGuard): FLAG_SECURE stays on while it is shown,
+     * and the lock waits for it to leave before the copies are wiped.
+     */
+    internal fun copyShown() {
+        copyViewers.update { it + 1 }
+        screenShown()
+    }
+
+    internal fun copyHidden() {
+        copyViewers.update { (it - 1).coerceAtLeast(0) }
+        screenHidden()
+    }
+
+    /** Waits (up to [timeoutMs]) until no viewer shows a decrypted copy. */
+    internal suspend fun awaitCopyViewersGone(timeoutMs: Long) {
+        withTimeoutOrNull(timeoutMs) { copyViewers.first { it == 0 } }
+    }
 }
 
 /** When the vault locks again in the background (pure, unit-tested). */

@@ -11,13 +11,16 @@ import androidx.lifecycle.viewModelScope
 import com.iwankurnia.files.core.model.FileEntry
 import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
+import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.browse.ops.NameRules
+import com.iwankurnia.files.feature.vault.VaultModule
 import com.iwankurnia.files.feature.viewer.NetCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -47,6 +50,13 @@ internal object ArchiveSessions {
 
     fun setPassword(key: String, password: String?) {
         if (password == null) passwords.remove(key) else passwords[key] = password
+    }
+
+    /** Drops listings and passwords of archives under [dir] (the vault's decrypted copies, on lock). */
+    @Synchronized fun forgetUnder(dir: File) {
+        val prefix = dir.absolutePath + "/"
+        indexes.keys.removeAll { it.startsWith(prefix) }
+        passwords.keys.removeAll { it.startsWith(prefix) }
     }
 }
 
@@ -106,12 +116,16 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
     /** Local archives outside the app's own storage can unpack next to themselves. */
     val canNextTo: Boolean = loc is LocalLoc && !inAppStorage(loc.path)
 
+    /** A decrypted vault copy: entries open under the vault's copies (wiped on lock), and extracting warns. */
+    val fromVault: Boolean = VaultModule.isOpenCopy(app, loc)
+
     private var file: File? = null
     private var format: ArchiveFormat? = ArchiveFormat.of(name)
     private var key = ""
     private var pending: (() -> Unit)? = null
     private val stop = AtomicBoolean(false)
     private var job: Job? = null
+    private var openJob: Job? = null
 
     init {
         if (!canNextTo) dest = Dest.DOWNLOAD
@@ -148,18 +162,24 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
                 phase = ArchivePhase.Failed("Couldn't copy it", e.message ?: "Couldn't copy the archive to the phone.")
                 return@launch
             }
-            if (!f.isFile) {
+            val found = withContext(Dispatchers.IO) {
+                if (!f.isFile) return@withContext null
+                Found(
+                    key = ArchiveSessions.key(f),
+                    length = f.length(),
+                    downloadName = FileOps.placeName(app, LocalLoc(downloadsDir().absolutePath)),
+                    nextToName = f.parentFile?.let { FileOps.placeName(app, LocalLoc(it.absolutePath)) },
+                )
+            }
+            if (found == null) {
                 phase = ArchivePhase.Failed("It's gone", "${l.name} is no longer there.")
                 return@launch
             }
             file = f
-            key = ArchiveSessions.key(f)
-            packedBytes = f.length()
-            withContext(Dispatchers.IO) {
-                val downloads = downloadsDir()
-                downloadName = FileOps.placeName(app, LocalLoc(downloads.absolutePath))
-                f.parentFile?.let { nextToName = FileOps.placeName(app, LocalLoc(it.absolutePath)) }
-            }
+            key = found.key
+            packedBytes = found.length
+            downloadName = found.downloadName
+            found.nextToName?.let { nextToName = it }
             list()
         }
     }
@@ -196,9 +216,13 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
         }
     }
 
-    private fun show(idx: ArchiveIndex) {
+    private class Found(val key: String, val length: Long, val downloadName: String, val nextToName: String?)
+
+    private suspend fun show(idx: ArchiveIndex) {
+        // A level of a big archive takes a while to sort: off the main thread.
+        val level = withContext(Dispatchers.Default) { idx.level(inner) }
         index = idx
-        nodes = idx.level(inner)
+        nodes = level
         phase = if (inner.isEmpty() || idx.isFolder(inner)) ArchivePhase.Ready
         else ArchivePhase.Failed("Folder not found", "That folder isn't in this archive.")
     }
@@ -234,7 +258,7 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
     }
 
     /** Files under this level, for "Extract all N items". */
-    fun filesHere(): Int = index?.let { if (inner.isEmpty()) it.fileCount else it.filesUnder(inner).size } ?: 0
+    fun filesHere(): Int = index?.let { if (inner.isEmpty()) it.fileCount else it.fileCountUnder(inner) } ?: 0
 
     fun destParent(): File = if (dest == Dest.NEXT_TO && canNextTo) File((loc as LocalLoc).path).parentFile ?: downloadsDir() else downloadsDir()
 
@@ -242,8 +266,8 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
 
     private fun downloadsDir(): File = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
 
-    private fun plan(idx: ArchiveIndex): ExtractPlan = when {
-        selected.isNotEmpty() -> ExtractPlan.of(idx, selected, inner)
+    private fun plan(idx: ArchiveIndex, picked: Set<String>): ExtractPlan = when {
+        picked.isNotEmpty() -> ExtractPlan.of(idx, picked, inner)
         inner.isEmpty() -> ExtractPlan.of(idx, null, "")
         else -> ExtractPlan.of(idx, idx.level(inner).map { it.path }, inner)
     }
@@ -253,22 +277,28 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
         val f = file ?: return
         val fmt = format ?: return
         if (job?.isActive == true) return
-        val plan = plan(idx)
-        if (plan.totalFiles == 0 && plan.folders.isEmpty()) {
-            events.trySend(ArchiveEvent.Message("There's nothing to unpack here."))
-            return
-        }
-        if (plan.anyEncrypted && password == null) {
-            askFor("Type its password to unpack ${if (plan.totalFiles == 1) "this file" else "these files"}.") { extract() }
-            return
-        }
+        val picked = selected
         stop.set(false)
-        val wholeArchive = selected.isEmpty() && inner.isEmpty()
+        val wholeArchive = picked.isEmpty() && inner.isEmpty()
         job = viewModelScope.launch {
+            // Planning walks every file of a big archive: off the main thread.
+            val plan = withContext(Dispatchers.Default) { plan(idx, picked) }
+            if (plan.totalFiles == 0 && plan.folders.isEmpty()) {
+                events.send(ArchiveEvent.Message("There's nothing to unpack here."))
+                return@launch
+            }
+            if (plan.anyEncrypted && password == null) {
+                askFor("Type its password to unpack ${if (plan.totalFiles == 1) "this file" else "these files"}.") { extract() }
+                return@launch
+            }
             progress.value = ExtractProgress(0, plan.totalBytes, 0, plan.totalFiles)
             try {
                 val root = withContext(Dispatchers.IO) {
                     val parent = destParent()
+                    val free = parent.takeIf { it.isDirectory }?.usableSpace ?: Long.MAX_VALUE
+                    if (!plan.fitsIn(free)) {
+                        throw NoSpaceException("Not enough space: unpacking needs ${formatBytes(plan.totalBytes)} and ${destParentName()} has ${formatBytes(free)} free. Nothing was unpacked.")
+                    }
                     var r = File(parent, baseName)
                     if (r.exists() && !r.isDirectory) r = File(parent, NameRules.keepBothName(baseName, isDir = true) { File(parent, it).exists() })
                     r
@@ -292,19 +322,28 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
                 throw e
             } catch (e: SinkWriteException) {
                 events.send(ArchiveEvent.Message("Couldn't write the files: ${e.message ?: "the phone may be full"}. Nothing was left behind."))
+            } catch (e: OutOfMemoryError) {
+                // The extractor has already removed what it wrote.
+                events.send(ArchiveEvent.Message("$TOO_BIG Nothing was left behind."))
             } catch (e: Exception) {
-                events.send(ArchiveEvent.Message(e.message ?: "Couldn't unpack it."))
+                events.send(ArchiveEvent.Message(if (ArchiveReaders.isMemoryLimit(e)) "$TOO_BIG Nothing was left behind." else e.message ?: "Couldn't unpack it."))
             } finally {
                 progress.value = null
             }
         }
     }
 
+    private class NoSpaceException(message: String) : IOException(message)
+
     fun cancelExtract() {
         stop.set(true)
     }
 
-    /** Unpacks one file to the cache and opens it in its viewer (nested archives too). */
+    /**
+     * Unpacks one file to the cache and opens it in its viewer (nested archives too). Entries of an
+     * archive from the vault go under the vault's decrypted copies, which are wiped when it locks.
+     * [cancelOpen] (or leaving the screen) stops it part-way.
+     */
     fun open(node: ArchiveNode) {
         val item = node.item ?: return
         val f = file ?: return
@@ -315,13 +354,14 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
             return
         }
         opening = node.path
-        viewModelScope.launch {
+        openJob = viewModelScope.launch {
             try {
                 val target = withContext(Dispatchers.IO) {
                     val app = getApplication<Application>()
                     NetCache.cleanOld(app)
-                    val dir = File(app.cacheDir, "archive-open/" + NetCache.hash(key))
-                    val t = File(dir, node.path)
+                    val base = if (fromVault) VaultModule.openArchiveEntriesDir(app) else File(app.cacheDir, "archive-open")
+                    val dir = File(base, NetCache.hash(key))
+                    val t = File(dir, node.path.split('/').joinToString("/") { ArchivePaths.safeSegment(it) })
                     if (!t.canonicalPath.startsWith(dir.canonicalPath + File.separator)) throw IOException("${node.name} can't be opened.")
                     dir.mkdirs()
                     dir.setLastModified(System.currentTimeMillis())
@@ -329,15 +369,18 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
                         t.parentFile?.mkdirs()
                         val part = File(t.parentFile, ".part-" + t.name)
                         try {
-                            ArchiveReaders.open(f, fmt, password).use { r -> r.extract({ it.id == item.id }) { FileOutputStream(part) } }
+                            ArchiveReaders.open(f, fmt, password).use { r ->
+                                r.extract({ it.id == item.id }) { CountingOutput(FileOutputStream(part), {}, { !isActive }) }
+                            }
+                            ensureActive()
                             if (!part.renameTo(t)) throw IOException("Couldn't open ${node.name}.")
                         } finally {
                             part.delete()
                         }
                     }
-                    t
+                    FileEntry(LocalLoc(t.absolutePath), t.name, false, t.length(), item.modified)
                 }
-                events.send(ArchiveEvent.Open(FileEntry(LocalLoc(target.absolutePath), target.name, false, target.length(), item.modified)))
+                events.send(ArchiveEvent.Open(target))
             } catch (e: WrongPasswordException) {
                 ArchiveSessions.setPassword(key, null)
                 askFor("Type its password to open ${node.name}.", WRONG) { open(node) }
@@ -345,12 +388,22 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
                 askFor("Type its password to open ${node.name}.") { open(node) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: OpStoppedException) {
+                // Stopped by Cancel or by leaving the screen: nothing to say.
+            } catch (e: OutOfMemoryError) {
+                events.send(ArchiveEvent.Message(TOO_BIG))
             } catch (e: Exception) {
-                events.send(ArchiveEvent.Message(e.message ?: "Couldn't open ${node.name}."))
+                events.send(ArchiveEvent.Message(if (ArchiveReaders.isMemoryLimit(e)) TOO_BIG else e.message ?: "Couldn't open ${node.name}."))
             } finally {
                 opening = null
             }
         }
+    }
+
+    /** Stops opening an entry (the spinner's Stop, or leaving the screen). */
+    fun cancelOpen() {
+        openJob?.cancel()
+        openJob = null
     }
 
     private fun scan(paths: List<String>) {
@@ -360,5 +413,6 @@ internal class ArchiveVm(app: Application, val loc: Loc?, val inner: String) : A
 
     companion object {
         const val WRONG = "That password didn't work."
+        private const val TOO_BIG = "This archive needs more memory than the phone can give it."
     }
 }

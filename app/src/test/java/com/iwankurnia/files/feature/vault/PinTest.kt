@@ -137,8 +137,25 @@ class PinTest {
     }
 
     @Test fun `the footer under the keypad matches the setting`() {
-        assertEquals("Locks again when you leave Files or after 1 minute.", lockFooter(VaultLockAfter.ONE_MIN))
+        assertEquals("Locks 1 minute after you leave Files.", lockFooter(VaultLockAfter.ONE_MIN))
         assertEquals("Locks again as soon as you leave Files.", lockFooter(VaultLockAfter.ON_LEAVE))
-        assertEquals("Locks again when you leave Files or after 5 minutes.", lockFooter(VaultLockAfter.FIVE_MIN))
+        assertEquals("Locks 5 minutes after you leave Files.", lockFooter(VaultLockAfter.FIVE_MIN))
+    }
+
+    @Test fun `only settings that make the vault easier to open need the PIN, and only while locked`() {
+        assertTrue(VaultSettingsRule.weakens(fingerprintOn = true))
+        assertFalse(VaultSettingsRule.weakens(fingerprintOn = false))
+        assertTrue(VaultSettingsRule.weakens(VaultLockAfter.ON_LEAVE, VaultLockAfter.ONE_MIN))
+        assertTrue(VaultSettingsRule.weakens(VaultLockAfter.ONE_MIN, VaultLockAfter.FIVE_MIN))
+        assertFalse(VaultSettingsRule.weakens(VaultLockAfter.FIVE_MIN, VaultLockAfter.ON_LEAVE))
+        assertFalse(VaultSettingsRule.weakens(VaultLockAfter.ONE_MIN, VaultLockAfter.ONE_MIN))
+
+        assertTrue(VaultSettingsRule.asksForPin(weakens = true, hasPin = true, unlocked = false))
+        assertFalse(VaultSettingsRule.asksForPin(weakens = true, hasPin = true, unlocked = true))
+        assertFalse(VaultSettingsRule.asksForPin(weakens = false, hasPin = true, unlocked = false))
+        // No PIN yet: nothing to protect.
+        assertFalse(VaultSettingsRule.asksForPin(weakens = true, hasPin = false, unlocked = false))
+        // Not read from disk yet: ask, to be safe.
+        assertTrue(VaultSettingsRule.asksForPin(weakens = true, hasPin = null, unlocked = false))
     }
 }

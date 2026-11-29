@@ -128,6 +128,48 @@ object ArchivePaths {
         path.startsWith("$base/") -> path.substring(base.length + 1)
         else -> null
     }
+
+    private const val MAX_NAME_BYTES = 255
+    private const val FAT_FORBIDDEN = ":*?\"<>|\\"
+
+    /**
+     * One file or folder name made writable on any card or USB drive (FAT, exFAT): characters
+     * those refuse become "_", trailing dots and spaces go, and the name is cut to 255 bytes of
+     * UTF-8, keeping its extension where it can.
+     */
+    fun safeSegment(name: String): String {
+        val replaced = buildString(name.length) {
+            for (c in name) append(if (c < ' ' || c == '\u007F' || c in FAT_FORBIDDEN) '_' else c)
+        }
+        var s = replaced.trimEnd('.', ' ')
+        if (s.isEmpty() || s == "." || s == "..") s = "_"
+        if (utf8Length(s) <= MAX_NAME_BYTES) return s
+        val dot = s.lastIndexOf('.')
+        val ext = if (dot > 0 && s.length - dot <= 16) s.substring(dot) else ""
+        val stem = s.substring(0, s.length - ext.length)
+        return cutToBytes(stem, MAX_NAME_BYTES - utf8Length(ext)).trimEnd('.', ' ').ifEmpty { "_" } + ext
+    }
+
+    private fun utf8Length(s: String): Int = s.toByteArray(Charsets.UTF_8).size
+
+    /** The longest start of [s] that fits [max] bytes of UTF-8, never splitting a surrogate pair. */
+    private fun cutToBytes(s: String, max: Int): String {
+        var bytes = 0
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            val n = when {
+                cp < 0x80 -> 1
+                cp < 0x800 -> 2
+                cp < 0x10000 -> 3
+                else -> 4
+            }
+            if (bytes + n > max) break
+            bytes += n
+            i += Character.charCount(cp)
+        }
+        return s.substring(0, i)
+    }
 }
 
 /** A row at one folder level inside an archive. */
@@ -169,7 +211,17 @@ class ArchiveIndex(val items: List<ArchiveItem>) {
     private val folders = HashSet<String>()
     private val children = HashMap<String, MutableMap<String, Child>>()
 
+    /** Per folder ("" = the top): what is under it at any depth, counted once here (not per level shown). */
+    private val totals = HashMap<String, Totals>()
+
     private class Child(val name: String, val path: String, val isDir: Boolean, var item: ArchiveItem?)
+
+    private class Totals {
+        var size = 0L
+        var packed = 0L
+        var count = 0
+        var encrypted = false
+    }
 
     init {
         val byPath = LinkedHashMap<String, ArchiveItem>()
@@ -190,7 +242,22 @@ class ArchiveIndex(val items: List<ArchiveItem>) {
         files = byPath.filterKeys { it !in folders }.values.toList()
         totalSize = files.sumOf { it.size.coerceAtLeast(0) }
         anyEncrypted = files.any { it.encrypted }
+        for (f in files) {
+            var p = ArchivePaths.parentOf(f.path!!)
+            while (true) {
+                val t = totals.getOrPut(p) { Totals() }
+                t.size += f.size.coerceAtLeast(0)
+                t.packed += f.packedSize.coerceAtLeast(0)
+                t.count++
+                if (f.encrypted) t.encrypted = true
+                if (p.isEmpty()) break
+                p = ArchivePaths.parentOf(p)
+            }
+        }
     }
+
+    /** Files at any depth under folder [path] ("" = the whole archive). */
+    fun fileCountUnder(path: String): Int = totals[path]?.count ?: 0
 
     private fun addFolder(path: String, item: ArchiveItem?) {
         var p = path
@@ -215,13 +282,13 @@ class ArchiveIndex(val items: List<ArchiveItem>) {
         val kids = children[inner] ?: return emptyList()
         return kids.values.map { c ->
             if (c.isDir) {
-                val under = filesUnder(c.path)
+                val t = totals[c.path]
                 ArchiveNode(
                     name = c.name, path = c.path, isDir = true,
-                    size = under.sumOf { it.size.coerceAtLeast(0) },
-                    packedSize = under.sumOf { it.packedSize.coerceAtLeast(0) },
-                    fileCount = under.size,
-                    encrypted = under.any { it.encrypted },
+                    size = t?.size ?: 0,
+                    packedSize = t?.packed ?: 0,
+                    fileCount = t?.count ?: 0,
+                    encrypted = t?.encrypted ?: false,
                     modified = c.item?.modified ?: 0,
                     item = c.item,
                 )
