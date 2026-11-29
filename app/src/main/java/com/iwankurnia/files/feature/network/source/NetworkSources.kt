@@ -55,7 +55,15 @@ class NetworkSources(
 
     private fun create(loc: SavedLocation, onHostKey: (String) -> Unit = {}, keep: Boolean = true): NetSource = when (loc.kind) {
         LocationKind.SMB -> SmbSource(loc)
-        LocationKind.SFTP -> SftpSource(loc) { fp -> if (keep) runCatching { store.pinHostKey(loc.id, fp) } else onHostKey(fp) }
+        LocationKind.SFTP -> if (keep) {
+            SftpSource(
+                loc,
+                currentPin = { store.find(loc.id)?.hostKeyFingerprint ?: loc.hostKeyFingerprint },
+                onHostKeyLearnt = { fp -> runCatching { store.pinHostKey(loc.id, fp) } },
+            )
+        } else {
+            SftpSource(loc, onHostKeyLearnt = onHostKey)
+        }
         LocationKind.WEBDAV -> WebDavSource(loc, http, newParser)
     }
 

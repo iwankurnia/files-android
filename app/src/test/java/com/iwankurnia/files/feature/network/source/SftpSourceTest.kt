@@ -52,14 +52,21 @@ class SftpSourceTest {
 
     @Test fun trustsOnFirstUseThenWorksWithFiles() = runBlocking {
         var learnt: String? = null
-        val first = SftpSource(loc()) { learnt = it }
+        var pinned = ""
+        val first = SftpSource(loc(), currentPin = { pinned }) { learnt = it; pinned = it }
         assertEquals(listOf("docs"), first.list("/").map { it.name })
         val pin = learnt!!
         assertTrue(pin.startsWith("SHA256:"))
         assertEquals(pin, first.presentedHostKey)
         first.close()
+        // Reconnecting checks against the pin learnt the first time.
+        pinned = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        assertTrue(runCatching { first.list("/") }.exceptionOrNull() is HostKeyChangedException)
+        pinned = pin
+        assertEquals(listOf("docs"), first.list("/").map { it.name })
+        first.close()
 
-        val src = SftpSource(loc(pin = pin)) { fail("already pinned") }
+        val src = SftpSource(loc(pin = pin), onHostKeyLearnt = { fail("already pinned") })
         assertEquals(5L, src.stat("/docs/a.txt")?.size)
         assertNull(src.stat("/docs/missing.txt"))
         assertTrue(src.stat("/docs")!!.isDir)

@@ -112,7 +112,17 @@ fun SendToPcScreen(nav: NavController) {
             ScreenTitle("Send to PC", "Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.")
 
             when (s.phase) {
-                SendToPcUi.Phase.ON -> OnContent(s)
+                SendToPcUi.Phase.ON -> {
+                    if (!access.granted) {
+                        NoteCard(
+                            "Without \"Nearby devices\", the PC may not be able to reach this phone.",
+                            title = "Allow Nearby devices",
+                            accent = false,
+                        )
+                        PillButton("Allow", access.request, style = PillStyle.CONTAINER)
+                    }
+                    OnContent(s)
+                }
                 SendToPcUi.Phase.STARTING -> Card {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)

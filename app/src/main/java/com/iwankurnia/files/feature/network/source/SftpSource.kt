@@ -31,10 +31,12 @@ import java.util.EnumSet
  * Any computer with SSH (sshj). FileSource paths are absolute paths on the server. The host key is
  * trusted on first use and pinned; a different key later is refused ([HostKeyChangedException]).
  *
- * [onHostKeyLearnt] stores the key seen on the first connection when nothing was pinned yet.
+ * [onHostKeyLearnt] stores the key seen on the first connection when nothing was pinned yet;
+ * [currentPin] reads the pin as saved now, so a reconnect after that checks against it.
  */
 class SftpSource(
     location: SavedLocation,
+    private val currentPin: () -> String = { location.hostKeyFingerprint },
     private val onHostKeyLearnt: (String) -> Unit = {},
 ) : PooledSource<SftpSource.Conn>(location) {
     class Conn(val ssh: SSHClient, val sftp: SFTPClient, val hostKey: String?)
@@ -45,7 +47,8 @@ class SftpSource(
 
     override fun connect(): Conn {
         Crypto.ensure()
-        val verifier = TofuVerifier(location.hostKeyFingerprint.ifBlank { null })
+        val pin = currentPin().ifBlank { null }
+        val verifier = TofuVerifier(pin)
         val ssh = SSHClient(DefaultConfig())
         ssh.connectTimeout = 8_000
         ssh.addHostKeyVerifier(verifier)
@@ -60,7 +63,7 @@ class SftpSource(
             presentedHostKey = verifier.presented
             authenticate(ssh)
             val sftp = ssh.newSFTPClient()
-            if (location.hostKeyFingerprint.isBlank()) verifier.presented?.let { runCatching { onHostKeyLearnt(it) } }
+            if (pin == null) verifier.presented?.let { runCatching { onHostKeyLearnt(it) } }
             return Conn(ssh, sftp, verifier.presented)
         } catch (e: Throwable) {
             runCatching { ssh.disconnect() }
