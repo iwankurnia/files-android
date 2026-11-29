@@ -1,0 +1,47 @@
+package com.iwankurnia.files.feature.viewer
+
+import java.util.Locale
+
+/** Subtitle files that belong to a video, found by name next to it. Plain Kotlin, unit-tested. */
+object SubtitleMatch {
+    data class Found(val name: String, val language: String?) {
+        val isVtt: Boolean get() = name.lowercase(Locale.ROOT).endsWith(".vtt")
+    }
+
+    private val LANG = Regex("^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,4})?$")
+
+    /**
+     * "<base>.srt", "<base>.<lang>.srt" and the same with ".vtt", for a video called
+     * "<base>.<ext>" (case doesn't matter). The plain one comes first, then the rest by name.
+     */
+    fun siblings(videoName: String, names: Collection<String>): List<Found> {
+        val base = videoName.substringBeforeLast('.', videoName)
+        val out = mutableListOf<Pair<Int, Found>>()
+        for (n in names) {
+            val lower = n.lowercase(Locale.ROOT)
+            if (!lower.endsWith(".srt") && !lower.endsWith(".vtt")) continue
+            val stem = n.dropLast(4)
+            when {
+                stem.equals(base, ignoreCase = true) -> out += 0 to Found(n, null)
+                stem.length > base.length + 1 && stem.startsWith("$base.", ignoreCase = true) -> {
+                    val middle = stem.substring(base.length + 1)
+                    val first = middle.substringBefore('.')
+                    out += 1 to Found(n, first.takeIf { LANG.matches(it) }?.replace('_', '-'))
+                }
+            }
+        }
+        return out.sortedWith(compareBy<Pair<Int, Found>> { it.first }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.second.name }).map { it.second }
+    }
+}
+
+/** Playback speeds and their labels. */
+object Speeds {
+    val audio = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
+    val video = listOf(1f, 1.25f, 1.5f, 2f, 0.5f)
+
+    /** "1×", "1.25×", "0.75×". */
+    fun label(speed: Float): String {
+        val s = if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')
+        return "$s×"
+    }
+}
