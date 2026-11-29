@@ -9,12 +9,16 @@ import java.util.concurrent.TimeUnit
 /** Sizes the way Android's own Settings shows them (decimal units): "412 KB", "1.2 GB". */
 fun formatBytes(bytes: Long): String = when {
     bytes < 0 -> "?"
-    bytes >= 1_000_000_000_000 -> String.format(Locale.UK, "%.1f TB", bytes / 1e12)
-    bytes >= 1_000_000_000 -> String.format(Locale.UK, "%.1f GB", bytes / 1e9)
-    bytes >= 1_000_000 -> String.format(Locale.UK, "%.1f MB", bytes / 1e6)
+    bytes >= 1_000_000_000_000 -> unit(bytes / 1e12, "TB")
+    bytes >= 1_000_000_000 -> unit(bytes / 1e9, "GB")
+    bytes >= 1_000_000 -> unit(bytes / 1e6, "MB")
     bytes >= 1_000 -> String.format(Locale.UK, "%.0f KB", bytes / 1e3)
     else -> "$bytes B"
 }
+
+/** One decimal below 100 ("6.1 MB", "1.2 GB"), none from 100 up ("412 MB"). */
+private fun unit(v: Double, u: String): String =
+    if (v >= 99.95) String.format(Locale.UK, "%.0f %s", v, u) else String.format(Locale.UK, "%.1f %s", v, u)
 
 fun formatCount(n: Int): String = String.format(Locale.UK, "%,d", n)
 

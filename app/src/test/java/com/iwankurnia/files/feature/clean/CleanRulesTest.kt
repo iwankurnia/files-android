@@ -196,7 +196,7 @@ class CleanRulesTest {
 
     @Test fun rowAmounts() {
         assertEquals("2.4 GB" to "186 files", CleanText.amount(CleanRule.DUPLICATES, 2_400_000_000, 186))
-        assertEquals("412.0 MB" to "6 files", CleanText.amount(CleanRule.USED_APKS, 412_000_000, 6))
+        assertEquals("412 MB" to "6 files", CleanText.amount(CleanRule.USED_APKS, 412_000_000, 6))
         assertEquals("1.2 MB" to "1 file", CleanText.amount(CleanRule.LARGE, 1_200_000, 1))
         assertEquals("23" to "folders", CleanText.amount(CleanRule.EMPTY_FOLDERS, 0, 23))
         assertEquals("1" to "folder", CleanText.amount(CleanRule.EMPTY_FOLDERS, 0, 1))

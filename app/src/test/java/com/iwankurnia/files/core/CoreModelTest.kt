@@ -45,6 +45,9 @@ class CoreModelTest {
     @Test fun formatting() {
         assertEquals("412 KB", formatBytes(412_000))
         assertEquals("1.2 GB", formatBytes(1_229_000_000))
+        assertEquals("412 MB", formatBytes(412_000_000))
+        assertEquals("6.1 MB", formatBytes(6_100_000))
+        assertEquals("100 MB", formatBytes(99_960_000))
         val now = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 30, 12, 0) }.timeInMillis
         val day = 86_400_000L
         assertEquals("Today", formatWhen(now - 3_600_000, now))
