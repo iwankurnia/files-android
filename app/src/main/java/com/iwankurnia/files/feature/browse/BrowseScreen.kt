@@ -154,7 +154,7 @@ fun BrowseScreen(nav: NavController, loc: String?) {
 
         BottomScrim(Modifier.align(Alignment.BottomCenter))
         Column(Modifier.align(Alignment.BottomCenter)) {
-            OpProgressCard()
+            OpProgressCard(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp))
             MainNavBar(
                 nav, MainTab.BROWSE,
                 leadingIcon = Icons.Rounded.CreateNewFolder,

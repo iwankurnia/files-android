@@ -413,7 +413,8 @@ fun BottomScrim(modifier: Modifier = Modifier, height: Dp = 170.dp) {
         modifier
             .fillMaxWidth()
             .height(height)
-            .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg.copy(alpha = 0.95f)))),
+            // Mostly opaque by the time it reaches the floating bar, so rows don't read through it.
+            .background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.42f to bg.copy(alpha = 0.9f), 1f to bg.copy(alpha = 0.97f))),
     )
 }
 
