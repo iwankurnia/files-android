@@ -117,13 +117,15 @@ Every result has `ok` (Boolean); failures add `error` (code) and `message` (a se
 |---|---|---|---|
 | `unlock_state` | – | – | `unlocked` (Boolean), `has_pin` (Boolean). Allowed while locked. |
 | `has_pin` | – | – | `has_pin` (Boolean). Allowed while locked. |
-| `adopt_pin` | – | `salt` (byte[]), `hash` (byte[]), `iterations` (int), `fingerprint` (boolean, optional) | `has_pin` = true. Allowed while locked; see "Handing over the PIN". |
+| `adopt_pin` | – | `salt` (byte[]), `hash` (byte[]), `iterations` (int), `fingerprint` (boolean, optional), `pin_length` (int 4–8, optional) | `has_pin` = true. Allowed while locked; see "Handing over the PIN". |
 | `lock` | – | – | Locks the vault now. Allowed while locked. |
 | `add` | – | see "Adding items" | `id`, `size` (long), `sha256` (hex), `existing` (boolean) |
 | `take_out` | id | – | `path`: where the file now is (its original folder, or Download if that is gone; a clash becomes "name (1).ext"); MediaStore has been told |
 | `remove` | id | – | Deletes the item for good |
 
 ### Handing over the PIN (`has_pin`, `adopt_pin`)
+
+PIN length: Gallery allows 4–8 digits, Files sets 6. Send `pin_length` so Files' keypad submits by itself at that length. Without it, Files' keypad accepts any 4–8 digit PIN through an "Unlock" button, so the user's PIN always works.
 
 For Gallery's first move into the Files vault, so the user never sees the PIN change:
 

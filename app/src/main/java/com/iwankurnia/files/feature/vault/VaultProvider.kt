@@ -97,6 +97,8 @@ object VaultContract {
     const val EXTRA_HASH = "hash"
     const val EXTRA_ITERATIONS = "iterations"
     const val EXTRA_FINGERPRINT = "fingerprint"
+    /** adopt_pin, optional: how many digits Gallery's PIN has (4–8), so Files' pad submits by itself at that length. */
+    const val EXTRA_PIN_LENGTH = "pin_length"
     const val RESULT_OK = "ok"
     const val RESULT_ERROR = "error"
     const val RESULT_MESSAGE = "message"
@@ -371,6 +373,7 @@ class VaultProvider : ContentProvider() {
                 hash = b.getByteArray(VaultContract.EXTRA_HASH),
                 iterations = iterations,
                 fingerprint = fingerprint,
+                pinLength = if (b.containsKey(VaultContract.EXTRA_PIN_LENGTH)) b.getInt(VaultContract.EXTRA_PIN_LENGTH) else null,
             )
         ) {
             is PinAdoption.Outcome.Adopt -> ok { putBoolean(VaultContract.RESULT_HAS_PIN, true) }

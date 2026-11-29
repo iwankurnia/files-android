@@ -53,6 +53,8 @@ object VaultSession {
     private const val K_BOOT = "waitBootCount"
     /** Absent = never set. */
     private const val K_FINGER = "fingerprint"
+    /** Digits in the stored PIN, when known (Files' own PINs; Gallery's when it says). Absent = unknown, 4–8. */
+    private const val K_LEN = "pinLength"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var app: Context? = null
@@ -143,6 +145,13 @@ object VaultSession {
 
     // ---- PIN record from Gallery --------------------------------------------------------------
 
+    /**
+     * How many digits the PIN has, when known: the lock pad submits by itself at that length.
+     * Null for a PIN adopted from Gallery without its length (4–8 digits): the pad then waits for
+     * the "Unlock" pill, so a 4-digit PIN works too.
+     */
+    fun knownPinLength(): Int? = app?.let { prefs(it) }?.let { p -> if (p.contains(K_LEN)) p.getInt(K_LEN, 0).takeIf { it in PinHasher.MIN_LENGTH..PinHasher.MAX_LENGTH } else null }
+
     /** Whether a PIN is set, read from disk (the provider can run before [init]). */
     fun hasPinNow(ctx: Context): Boolean = prefs(ctx.applicationContext).contains(K_HASH)
 
@@ -151,13 +160,14 @@ object VaultSession {
      * Files has none yet) if Files has no PIN. Back-off starts fresh. The vault stays locked: the
      * user unlocks in Files' UI as usual. Blocking (prefs commit); the provider calls it.
      */
-    fun adoptPin(ctx: Context, salt: ByteArray?, hash: ByteArray?, iterations: Int, fingerprint: Boolean?): PinAdoption.Outcome {
+    fun adoptPin(ctx: Context, salt: ByteArray?, hash: ByteArray?, iterations: Int, fingerprint: Boolean?, pinLength: Int? = null): PinAdoption.Outcome {
         val appCtx = ctx.applicationContext
         val p = prefs(appCtx)
         val outcome = synchronized(pinLock) {
             val decided = PinAdoption.decide(p.contains(K_HASH), salt, hash, iterations)
             if (decided is PinAdoption.Outcome.Adopt) {
                 val edit = p.edit().putString(K_HASH, decided.record).putInt(K_FAILS, 0).remove(K_DEADLINE).remove(K_BOOT)
+                if (pinLength != null && pinLength in PinHasher.MIN_LENGTH..PinHasher.MAX_LENGTH) edit.putInt(K_LEN, pinLength) else edit.remove(K_LEN)
                 if (fingerprint != null && !p.contains(K_FINGER)) edit.putBoolean(K_FINGER, fingerprint)
                 if (!edit.commit()) return PinAdoption.Outcome.Refused(PinAdoption.REFUSED_BAD_RECORD, "Couldn't save the PIN. Try again.")
             }
@@ -249,7 +259,7 @@ object VaultSession {
         val record = PinHasher.hash(pin)
         val saved = synchronized(pinLock) {
             // Gallery's record may have been adopted meanwhile: that one stays.
-            !p.contains(K_HASH) && p.edit().putString(K_HASH, record).putInt(K_FAILS, 0).remove(K_DEADLINE).remove(K_BOOT).commit()
+            !p.contains(K_HASH) && p.edit().putString(K_HASH, record).putInt(K_LEN, pin.length).putInt(K_FAILS, 0).remove(K_DEADLINE).remove(K_BOOT).commit()
         }
         if (!saved) {
             _hasPin.value = p.contains(K_HASH)
@@ -265,7 +275,7 @@ object VaultSession {
         if (!PinHasher.isValidNew(new)) return PinResult.Wrong(PinPolicy.FREE_TRIES)
         val r = checkPin(current, unlock = false)
         if (r == PinResult.Ok) {
-            withContext(Dispatchers.IO) { app?.let { prefs(it).edit().putString(K_HASH, PinHasher.hash(new)).commit() } }
+            withContext(Dispatchers.IO) { app?.let { prefs(it).edit().putString(K_HASH, PinHasher.hash(new)).putInt(K_LEN, new.length).commit() } }
         }
         return r
     }

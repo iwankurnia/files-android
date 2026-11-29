@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.iwankurnia.files.core.data.VaultLockAfter
+import com.iwankurnia.files.core.ui.PillButton
+import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.BackButton
 import com.iwankurnia.files.core.ui.Cookie9
 import com.iwankurnia.files.feature.vault.data.PinHasher
@@ -201,18 +203,23 @@ private fun UnlockPane(onBack: () -> Unit) {
         }
     }
 
+    val known = remember { VaultSession.knownPinLength() }
     PinScreen(
         message = UNLOCK_TEXT,
         status = status,
         statusIsError = status != null,
         digits = pin.length,
+        totalDots = known ?: maxOf(PinHasher.MIN_LENGTH, pin.length),
         enabled = !busy && waitUntil <= System.currentTimeMillis(),
         onDigit = { d ->
-            if (pin.length < PIN_LENGTH) {
+            val max = known ?: PinHasher.MAX_LENGTH
+            if (pin.length < max) {
                 pin += d
-                if (pin.length == PIN_LENGTH) submit(pin)
+                if (pin.length == known) submit(pin)
             }
         },
+        // A PIN of unknown length (adopted from Gallery, 4–8 digits) is sent with this pill.
+        onSubmit = if (known == null && pin.length >= PinHasher.MIN_LENGTH) ({ submit(pin) }) else null,
         onDelete = { pin = pin.dropLast(1) },
         onFingerprint = fingerprint,
         footer = lockFooter(settings.vaultLockAfter),
@@ -290,6 +297,7 @@ private enum class ChangeStep { CURRENT, NEW, CONFIRM }
 
 @Composable
 private fun ChangePane(onDone: () -> Unit) {
+    val knownCurrent = remember { VaultSession.knownPinLength() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var step by remember { mutableStateOf(ChangeStep.CURRENT) }
@@ -382,13 +390,16 @@ private fun ChangePane(onDone: () -> Unit) {
         status = status,
         statusIsError = status != null,
         digits = pin.length,
+        totalDots = if (step == ChangeStep.CURRENT) (knownCurrent ?: maxOf(PinHasher.MIN_LENGTH, pin.length)) else PIN_LENGTH,
         enabled = !busy && waitUntil <= System.currentTimeMillis(),
         onDigit = { d ->
-            if (pin.length < PIN_LENGTH) {
+            val target = if (step == ChangeStep.CURRENT) knownCurrent else PIN_LENGTH
+            if (pin.length < (target ?: PinHasher.MAX_LENGTH)) {
                 pin += d
-                if (pin.length == PIN_LENGTH) entered(pin)
+                if (pin.length == target) entered(pin)
             }
         },
+        onSubmit = if (step == ChangeStep.CURRENT && knownCurrent == null && pin.length >= PinHasher.MIN_LENGTH) ({ entered(pin) }) else null,
         onDelete = { pin = pin.dropLast(1) },
         onFingerprint = null,
         footer = null,
@@ -425,6 +436,8 @@ private fun PinScreen(
     onBack: () -> Unit,
     shakeKey: Int,
     title: String = "Vault",
+    totalDots: Int = PIN_LENGTH,
+    onSubmit: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(cs.surface)) {
@@ -455,7 +468,7 @@ private fun PinScreen(
                     fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
                 )
             }
-            PinDots(digits, shakeKey)
+            PinDots(digits, totalDots, shakeKey)
             Text(
                 status ?: "",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.widthIn(max = 320.dp),
@@ -464,6 +477,9 @@ private fun PinScreen(
                 minLines = 1,
             )
             Spacer(Modifier.weight(1f))
+            if (onSubmit != null) {
+                PillButton("Unlock", onSubmit, style = PillStyle.ACCENT, big = true, enabled = enabled, modifier = Modifier.fillMaxWidth())
+            }
             PinPad(enabled = enabled, onDigit = onDigit, onDelete = onDelete, onFingerprint = onFingerprint)
             if (footer != null) {
                 Text(footer, fontSize = 13.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -473,7 +489,7 @@ private fun PinScreen(
 }
 
 @Composable
-private fun PinDots(count: Int, shakeKey: Int) {
+private fun PinDots(count: Int, total: Int, shakeKey: Int) {
     val cs = MaterialTheme.colorScheme
     var offset by remember { mutableStateOf(0) }
     LaunchedEffect(shakeKey) {
@@ -486,10 +502,10 @@ private fun PinDots(count: Int, shakeKey: Int) {
     Row(
         Modifier
             .padding(top = 4.dp, start = (if (offset > 0) offset else 0).dp, end = (if (offset < 0) -offset else 0).dp)
-            .semantics { contentDescription = "$count of $PIN_LENGTH PIN digits entered" },
+            .semantics { contentDescription = "$count of $total PIN digits entered" },
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        repeat(PIN_LENGTH) { i ->
+        repeat(total) { i ->
             val on = i < count
             Box(
                 Modifier
