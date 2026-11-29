@@ -2,12 +2,31 @@ package com.iwankurnia.files.feature.browse.ops
 
 import android.content.Context
 import android.content.IntentSender
+import com.iwankurnia.files.core.data.NetworkCatalog
+import com.iwankurnia.files.core.data.SettingsStore
+import com.iwankurnia.files.core.data.Sources
+import com.iwankurnia.files.core.data.VolumeKind
+import com.iwankurnia.files.core.data.Volumes
+import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
+import com.iwankurnia.files.core.model.NetLoc
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
 
 /*
- * CONTRACT (stub). feature.browse's ops owner implements the bodies; other features call these.
+ * CONTRACT. feature.browse's ops owner implements the bodies; other features call these.
  * Keep the signatures; add, don't change.
  */
 
@@ -46,6 +65,20 @@ sealed interface TrashResult {
     data class Failed(val message: String) : TrashResult
 }
 
+/** A queued copy or move, waiting for or running in FileOpService. */
+internal data class OpJob(
+    val id: Long,
+    val sources: List<Loc>,
+    val destDir: Loc,
+    val move: Boolean,
+    val resolutions: Map<String, Resolution>,
+    val defaultResolution: Resolution,
+    /** "Copying 3 items to Documents". */
+    val title: String,
+    /** "Copied 3 items to Documents". */
+    val doneTitle: String,
+)
+
 object FileOps {
     private val _running = MutableStateFlow<List<OpProgress>>(emptyList())
 
@@ -55,22 +88,189 @@ object FileOps {
     /** Bumps when files change (copy/move/delete/rename finished) so open listings reload. */
     val changes = MutableStateFlow(0L)
 
-    fun cancel(id: Long) {}
+    /** How long a finished operation stays in [running] (the card shows "Done" meanwhile). */
+    private const val DONE_SHOWN_MS = 3_000L
+    private const val MAX_KEPT = 12
 
-    suspend fun rename(context: Context, loc: Loc, newName: String): Loc = TODO("ops owner")
+    private val ids = AtomicLong(0)
+    internal val jobs = ConcurrentHashMap<Long, OpJob>()
+    internal val queue = ConcurrentLinkedQueue<Long>()
+    private val cancelled: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
-    suspend fun newFolder(context: Context, parent: Loc, name: String): Loc = TODO("ops owner")
+    /** Lives as long as the process: timed clean-up and the fallback runner when the service can't start. */
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Stops a copy or move. A queued one is dropped; a running one stops after the current chunk and removes its partial file. */
+    fun cancel(id: Long) {
+        cancelled += id
+        if (queue.remove(id)) {
+            jobs.remove(id)
+            cancelled -= id
+            dismiss(id)
+        }
+    }
+
+    /** True while [id] waits behind another operation that is running. */
+    fun isWaiting(id: Long): Boolean {
+        val now = runningId
+        return now != null && now != id && queue.contains(id)
+    }
+
+    /** The job OpRunner is working on, if any. */
+    @Volatile
+    internal var runningId: Long? = null
+
+    /** Removes a finished or failed operation from [running] (the card's "Dismiss"). */
+    fun dismiss(id: Long) = _running.update { list -> list.filterNot { it.id == id } }
+
+    /** Tells open listings to reload; call it after a system Trash or delete confirmation succeeds. */
+    fun notifyChanged() = changes.update { it + 1 }
+
+    /** True when [locs] can go to Android's Trash: all files on the phone, and Settings → Use Trash is on. */
+    suspend fun canTrash(context: Context, locs: List<Loc>): Boolean {
+        if (locs.isEmpty() || locs.any { it !is LocalLoc }) return false
+        if (!SettingsStore.get(context).useTrash) return false
+        return withContext(Dispatchers.IO) { locs.none { File(it.path).isDirectory } }
+    }
+
+    suspend fun rename(context: Context, loc: Loc, newName: String): Loc = withContext(Dispatchers.IO) {
+        val name = newName.trim()
+        NameRules.problem(name)?.let { throw IOException(it) }
+        if (name == loc.name) return@withContext loc
+        val parent = loc.parent() ?: throw IOException("This one can't be renamed.")
+        val source = Sources.of(loc)
+        source.stat(loc.path) ?: throw IOException("${loc.name} is no longer there.")
+        val caseOnly = name.equals(loc.name, ignoreCase = true)
+        if (!caseOnly && source.stat(parent.child(name).path) != null) {
+            throw IOException("There's already something called $name here.")
+        }
+        val newPath = if (caseOnly) {
+            // Phone storage ignores case, so "a.txt" → "A.txt" goes through a temporary name.
+            val temp = source.rename(loc.path, ".rename-${System.currentTimeMillis()}-$name")
+            source.rename(temp, name)
+        } else {
+            source.rename(loc.path, name)
+        }
+        val result: Loc = when (loc) {
+            is LocalLoc -> LocalLoc(newPath)
+            is NetLoc -> NetLoc(loc.locationId, newPath)
+        }
+        if (loc is LocalLoc) MediaTrash.scan(context, listOf(loc.path, newPath))
+        notifyChanged()
+        result
+    }
+
+    suspend fun newFolder(context: Context, parent: Loc, name: String): Loc = withContext(Dispatchers.IO) {
+        val n = name.trim()
+        NameRules.problem(n)?.let { throw IOException(it) }
+        val source = Sources.of(parent)
+        val target = parent.child(n)
+        if (source.stat(target.path) != null) throw IOException("There's already something called $n here.")
+        source.mkdirs(target.path)
+        if (target is LocalLoc) MediaTrash.scan(context, listOf(target.path))
+        notifyChanged()
+        target
+    }
 
     /**
      * Local files go to Android's Trash (30 days) when Settings → Use Trash is on; network files and
      * the "off" setting delete for good (callers confirm first).
+     *
+     * Returns [TrashResult.Failed] without touching anything when the items can't all go to Trash
+     * (network files, Trash turned off, folders, files Android won't index): the message says why,
+     * and callers then confirm a permanent delete with ConfirmDeleteDialog and [deleteForever].
+     * [canTrash] answers the same question up front.
      */
-    suspend fun trash(context: Context, locs: List<Loc>): TrashResult = TODO("ops owner")
+    suspend fun trash(context: Context, locs: List<Loc>): TrashResult = withContext(Dispatchers.IO) {
+        if (locs.isEmpty()) return@withContext TrashResult.Done
+        if (locs.any { it !is LocalLoc }) return@withContext TrashResult.Failed("Network files can't go to Trash.")
+        if (!SettingsStore.get(context).useTrash) {
+            return@withContext TrashResult.Failed("Trash is off in Settings, so these would be deleted for good.")
+        }
+        val files = locs.map { File(it.path) }.filter { it.exists() }
+        if (files.isEmpty()) {
+            notifyChanged()
+            return@withContext TrashResult.Done
+        }
+        if (files.any { it.isDirectory }) {
+            return@withContext TrashResult.Failed("Folders can't go to Android's Trash, so they would be deleted for good.")
+        }
+        val uris = MediaTrash.urisFor(context, files.map { it.absolutePath })
+        val notIndexed = uris.filterValues { it == null }.keys
+        if (notIndexed.isNotEmpty()) {
+            val first = File(notIndexed.first()).name
+            val message = if (notIndexed.size == 1) {
+                "$first can't go to Trash, so it would be deleted for good."
+            } else {
+                "$first and ${notIndexed.size - 1} more can't go to Trash, so they would be deleted for good."
+            }
+            return@withContext TrashResult.Failed(message)
+        }
+        val all = uris.values.filterNotNull()
+        val refused = MediaTrash.setTrashed(context, all, trashed = true)
+        if (refused.size < all.size) notifyChanged()
+        if (refused.isEmpty()) TrashResult.Done else TrashResult.NeedsConfirmation(MediaTrash.trashRequest(context, refused, trashed = true))
+    }
 
-    suspend fun deleteForever(context: Context, locs: List<Loc>): Unit = TODO("ops owner")
+    suspend fun deleteForever(context: Context, locs: List<Loc>): Unit = withContext(Dispatchers.IO) {
+        val problems = mutableListOf<String>()
+        val scanned = mutableListOf<String>()
+        for (loc in locs) {
+            try {
+                Sources.of(loc).delete(loc.path)
+                if (loc is LocalLoc) scanned += loc.path
+            } catch (e: Exception) {
+                problems += CopyEngine.friendlyReason(e)
+            }
+        }
+        MediaTrash.scan(context, scanned)
+        notifyChanged()
+        if (problems.isNotEmpty()) {
+            val n = problems.size
+            throw IOException(if (n == locs.size) "Couldn't delete ${if (n == 1) "it" else "them"}: ${problems.first()}" else "Couldn't delete $n of ${locs.size} items: ${problems.first()}")
+        }
+    }
 
-    /** Names in [sources] that already exist in [destDir]. */
-    suspend fun findClashes(context: Context, sources: List<Loc>, destDir: Loc): List<Clash> = TODO("ops owner")
+    /**
+     * Names in [sources] that already exist in [destDir]. An item clashing with itself (copying
+     * into its own folder) is left out: the copy is kept as "name (1)".
+     *
+     * [Clash.sameContents]: files on the phone are compared byte by byte (stopping at the first
+     * difference). When either file is on the network, reading both in full would be slow, so
+     * only the sizes and the first and last 1 MB are compared.
+     */
+    suspend fun findClashes(context: Context, sources: List<Loc>, destDir: Loc): List<Clash> = withContext(Dispatchers.IO) {
+        val destSource = Sources.of(destDir)
+        val out = mutableListOf<Clash>()
+        for (src in sources) {
+            val existing = destSource.stat(destDir.child(src.name).path) ?: continue
+            val target = destDir.child(src.name)
+            if (CopyEngine.samePlace(target, src)) continue
+            val srcEntry = Sources.of(src).stat(src.path) ?: continue
+            val same = !srcEntry.isDir && !existing.isDir && srcEntry.size == existing.size &&
+                runCatching { sameContents(src, target) }.getOrDefault(false)
+            out += Clash(
+                source = src,
+                existing = target,
+                sourceSize = srcEntry.size,
+                existingSize = existing.size,
+                sourceModified = srcEntry.modified,
+                existingModified = existing.modified,
+                sameContents = same,
+            )
+        }
+        out
+    }
+
+    private suspend fun sameContents(a: Loc, b: Loc): Boolean {
+        val sa = Sources.of(a)
+        val sb = Sources.of(b)
+        return if (a is LocalLoc && b is LocalLoc) {
+            sa.openRead(a.path).use { ia -> sb.openRead(b.path).use { ib -> ContentCompare.sameStreams(ia, ib) } }
+        } else {
+            sa.openRandom(a.path).use { ra -> sb.openRandom(b.path).use { rb -> ContentCompare.sameEnds(ra, rb) } }
+        }
+    }
 
     /**
      * Starts a copy or move in FileOpService and returns its id. [resolutions] maps a source's
@@ -83,5 +283,67 @@ object FileOps {
         move: Boolean,
         resolutions: Map<String, Resolution> = emptyMap(),
         defaultResolution: Resolution = Resolution.KEEP_BOTH,
-    ): Long = TODO("ops owner")
+    ): Long {
+        val app = context.applicationContext
+        val id = ids.incrementAndGet()
+        val dest = placeName(app, destDir, forTitle = true)
+        val single = sources.singleOrNull()?.name
+        val job = OpJob(
+            id = id, sources = sources, destDir = destDir, move = move,
+            resolutions = resolutions, defaultResolution = defaultResolution,
+            title = OpTitles.of(move, sources.size, single, dest),
+            doneTitle = OpTitles.of(move, sources.size, single, dest, finished = true),
+        )
+        jobs[id] = job
+        queue += id
+        publish(OpProgress(id, job.title, 0, 0, 0))
+        FileOpService.start(app)
+        return id
+    }
+
+    // ---- internal plumbing for FileOpService and the card ----
+
+    internal fun isCancelled(id: Long): Boolean = id in cancelled
+
+    internal fun forget(id: Long) {
+        jobs.remove(id)
+        cancelled -= id
+    }
+
+    internal fun publish(p: OpProgress) = _running.update { list ->
+        val i = list.indexOfFirst { it.id == p.id }
+        if (i >= 0) list.toMutableList().also { it[i] = p } else (list + p).takeLast(MAX_KEPT)
+    }
+
+    /** Shows a finished operation for a moment ("Done"), then lets it go. Errors stay until dismissed. */
+    internal fun finish(p: OpProgress) {
+        publish(p)
+        if (p.error == null) {
+            scope.launch {
+                delay(DONE_SHOWN_MS)
+                _running.update { list -> list.filterNot { it.id == p.id && it.finished && it.error == null } }
+            }
+        }
+    }
+
+    /**
+     * A place's name as people say it: "Phone", "SD card", "Home NAS" for the top of a drive or
+     * share, else the folder's own name. [forTitle] gives "phone" for the phone's top level
+     * ("Copying Wedding 2024.mp4 to phone").
+     */
+    fun placeName(context: Context, loc: Loc, forTitle: Boolean = false): String = when (loc) {
+        is LocalLoc -> {
+            val volume = runCatching { Volumes.list(context) }.getOrDefault(emptyList()).firstOrNull { it.path == loc.path.trimEnd('/') }
+            when {
+                volume == null -> loc.name
+                forTitle && volume.kind == VolumeKind.INTERNAL -> "phone"
+                else -> volume.label
+            }
+        }
+        is NetLoc -> {
+            val place = NetworkCatalog.places.value.firstOrNull { it.id == loc.locationId }
+            val p = loc.path.trimEnd('/')
+            if (p.isEmpty() || (place != null && p == place.rootPath.trimEnd('/'))) place?.name ?: "Network" else loc.name
+        }
+    }
 }
