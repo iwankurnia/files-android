@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:64px;padding:12px 16px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:14px;width:100%;text-align:left}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.grp > :only-child{border-radius:22px}
+.txt{flex:1;display:flex;flex-direction:column;gap:2px}
+.t1{font-size:16px;font-weight:600}
+.t2{font-size:13px;line-height:1.35;color:var(--mu)}
+.h{margin:8px 0 2px;padding:0 8px;font-size:13px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--ac)}
+.segbox{display:flex;gap:2px;padding:4px;border-radius:24px;background:var(--bg)}
+.seg{flex:1;height:40px;border-radius:20px;font-size:14px;font-weight:600;color:var(--ui);text-align:center}
+.seg.on{background:var(--co);color:var(--onco)}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;">
+      <a href="{{L}}Main.dc.html" aria-label="Back to home" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+      <h1 style="margin: 0 0 4px; padding: 0 8px; font-size: 46px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Settings</h1>
+
+      <h2 class="h">Look</h2>
+      <div class="grp">
+        <div class="row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+          <span class="t1">Theme</span>
+          <div role="radiogroup" aria-label="Theme" class="segbox"><sc-for list="{{themes}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" class="seg {{o.cls}}" onClick="{{o.pick}}">{{o.n}}</button></sc-for></div>
+        </div>
+      </div>
+
+      <h2 class="h">Browsing</h2>
+      <div class="grp">
+        <button class="row" role="switch" aria-checked="{{hidden.on}}" onClick="{{hidden.flip}}"><span class="txt"><span class="t1">Show hidden files</span><span class="t2">Names that start with a dot, like .nomedia</span></span><span style="{{hidden.track}}"><span style="{{hidden.thumb}}"></span></span></button>
+        <button class="row" role="switch" aria-checked="{{foldersFirst.on}}" onClick="{{foldersFirst.flip}}"><span class="txt"><span class="t1">Folders first</span></span><span style="{{foldersFirst.track}}"><span style="{{foldersFirst.thumb}}"></span></span></button>
+        <button class="row" role="switch" aria-checked="{{viewers.on}}" onClick="{{viewers.flip}}"><span class="txt"><span class="t1">Open in built-in viewers</span><span class="t2">PDF, text, audio, archives and APKs open here. Off: always ask which app.</span></span><span style="{{viewers.track}}"><span style="{{viewers.thumb}}"></span></span></button>
+      </div>
+
+      <h2 class="h">Deleting</h2>
+      <div class="grp">
+        <button class="row" role="switch" aria-checked="{{trash.on}}" onClick="{{trash.flip}}"><span class="txt"><span class="t1">Use Trash</span><span class="t2">Off: deleting is for good, after one question</span></span><span style="{{trash.track}}"><span style="{{trash.thumb}}"></span></span></button>
+      </div>
+
+      <h2 class="h">Clean-up rules</h2>
+      <div class="grp">
+        <div class="row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+          <span class="t1">Large files are bigger than</span>
+          <div role="radiogroup" aria-label="Large file limit" class="segbox"><sc-for list="{{large}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" class="seg {{o.cls}}" onClick="{{o.pick}}">{{o.n}}</button></sc-for></div>
+        </div>
+        <div class="row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+          <span class="t1">Downloads are old after</span>
+          <div role="radiogroup" aria-label="Old download limit" class="segbox"><sc-for list="{{old}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" class="seg {{o.cls}}" onClick="{{o.pick}}">{{o.n}}</button></sc-for></div>
+        </div>
+      </div>
+
+      <h2 class="h">Vault</h2>
+      <div class="grp">
+        <button class="row" role="switch" aria-checked="{{finger.on}}" onClick="{{finger.flip}}"><span class="txt"><span class="t1">Unlock with fingerprint</span></span><span style="{{finger.track}}"><span style="{{finger.thumb}}"></span></span></button>
+        <div class="row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+          <span class="t1">Lock again</span>
+          <div role="radiogroup" aria-label="Lock again" class="segbox"><sc-for list="{{lock}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" class="seg {{o.cls}}" onClick="{{o.pick}}">{{o.n}}</button></sc-for></div>
+        </div>
+        <div class="row"><span class="txt"><span class="t1">Shared with Gallery</span><span class="t2">One vault for both apps: Gallery calls it Hidden. A change to the PIN or these settings applies to both.</span></span></div>
+        <a href="{{L}}VaultLock.dc.html" class="row"><span class="txt"><span class="t1">Change PIN</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--mu);"><path d="M9 5l7 7-7 7"></path></svg></a>
+      </div>
+
+      <h2 class="h">Network and PC</h2>
+      <div class="grp">
+        <a href="{{L}}Network.dc.html" class="row"><span class="txt"><span class="t1">Network locations</span><span class="t2">2 saved. Passwords stay encrypted on this phone.</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--mu);"><path d="M9 5l7 7-7 7"></path></svg></a>
+        <button class="row" role="switch" aria-checked="{{askPc.on}}" onClick="{{askPc.flip}}"><span class="txt"><span class="t1">Ask before a computer connects</span><span class="t2">For Send to PC. Each new browser needs your OK.</span></span><span style="{{askPc.track}}"><span style="{{askPc.thumb}}"></span></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { theme: 'System', hidden: false, foldersFirst: true, viewers: true, trash: true, large: '500 MB', old: '90 days', finger: true, lock: '1 min', askPc: true }; }
+  sw(key) {
+    const on = this.state[key];
+    return {
+      on, flip: () => this.setState({ [key]: !on }),
+      track: { flex: 'none', width: 52, height: 32, borderRadius: 16, boxSizing: 'border-box', padding: on ? 4 : 6, display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', background: on ? 'var(--ac)' : 'var(--chip)', border: on ? '0' : '2px solid var(--ol)' },
+      thumb: { width: on ? 24 : 16, height: on ? 24 : 16, borderRadius: 12, background: on ? 'var(--on)' : 'var(--ol)', transition: 'all 180ms' }
+    };
+  }
+  opts(key, list) {
+    return list.map((n) => ({ n, on: this.state[key] === n, cls: this.state[key] === n ? 'on' : '', pick: () => this.setState({ [key]: n }) }));
+  }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      themes: this.opts('theme', ['System', 'Light', 'Dark']),
+      large: this.opts('large', ['100 MB', '500 MB', '1 GB']),
+      old: this.opts('old', ['30 days', '90 days', '180 days']),
+      lock: this.opts('lock', ['On leaving', '1 min', '5 min']),
+      hidden: this.sw('hidden'), foldersFirst: this.sw('foldersFirst'), viewers: this.sw('viewers'), trash: this.sw('trash'), finger: this.sw('finger'), askPc: this.sw('askPc')
+    };
+  }
+}
+</script>
+</body>
+</html>

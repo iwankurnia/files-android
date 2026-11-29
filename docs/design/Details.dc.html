@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files, file details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--card:#26292c;--chip:#2e3235;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--dim:rgba(0,0,0,.62);--sheet:#1d2022;--k-pdf:#55261c;--k-pdff:#ffb59f}
+.light{--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--dim:rgba(30,20,15,.42);--sheet:#FFFFFF;--k-pdf:#ffdcd2;--k-pdff:#8a2d16}
+.dark.blue{--sheet:#1f2227;--card:#282b30;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF}
+.light.blue{--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E}
+.dark.green{--sheet:#1e221d;--card:#272c26;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF}
+.light.green{--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204}
+.app{width:390px;height:844px;position:relative;overflow:hidden;color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.qa{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.qa > span{width:56px;height:56px;border-radius:28px;background:var(--co);color:var(--onco);display:flex;align-items:center;justify-content:center}
+.grp{display:flex;flex-direction:column;gap:2px}
+.kv{min-height:56px;padding:10px 16px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:12px}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.kv dt{width:92px;flex:none;font-size:13px;color:var(--mu)}
+.kv dd{margin:0;flex:1;min-width:0;font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums}
+.mini{height:36px;padding:0 14px;border-radius:18px;background:var(--chip);font-size:13px;font-weight:600;display:inline-flex;align-items:center;flex:none}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div aria-hidden="true" style="position: absolute; inset: 0;">
+    <dc-import name="Browse" place="Download" theme="{{themeName}}" scheme="{{schemeName}}" hint-size="390px,844px"></dc-import>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--dim);"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="d-title" style="position: absolute; left: 8px; right: 8px; bottom: 8px; top: 92px; padding: 10px 14px 16px; border-radius: 34px; background: var(--sheet); display: flex; flex-direction: column; gap: 16px; overflow-y: auto; scrollbar-width: none; box-sizing: border-box;">
+    <span aria-hidden="true" style="align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ol); opacity: .6; flex: none;"></span>
+    <div style="display: flex; gap: 14px; align-items: center; padding: 0 4px;">
+      <span style="width: 64px; height: 76px; border-radius: 18px; background: var(--k-pdf); color: var(--k-pdff); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 780; flex: none;">PDF</span>
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+        <h2 id="d-title" style="margin: 0; font-size: 21px; line-height: 1.2; font-weight: 680; font-stretch: 106%; word-break: break-word;">Boarding pass CGK–DPS.pdf</h2>
+        <span style="font-size: 14px; color: var(--mu);">PDF document · 2 pages · 412 KB</span>
+      </div>
+    </div>
+    <div style="display: flex; gap: 4px;">
+      <a href="{{L}}Pdf.dc.html" class="qa"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7z"></path><path d="M14 3.5v4h4"></path></svg></span>Open</a>
+      <button class="qa"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"></circle><circle cx="17" cy="6" r="2.5"></circle><circle cx="17" cy="18" r="2.5"></circle><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"></path></svg></span>Share</button>
+      <button class="qa"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></span>Rename</button>
+      <a href="{{L}}Vault.dc.html" class="qa"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8 10.5V7.5a4 4 0 018 0v3"></path></svg></span>To vault</a>
+      <button class="qa"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8"></path><path d="M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"></path></svg></span>Open with</button>
+    </div>
+    <dl class="grp" style="margin: 0;">
+      <div class="kv"><dt>Where</dt><dd>Phone › Download</dd><a href="{{L}}FolderDownload.dc.html" class="mini">Show</a></div>
+      <div class="kv"><dt>Size</dt><dd>412 KB (421,884 bytes)</dd></div>
+      <div class="kv"><dt>Modified</dt><dd>30 Nov 2026, 10:41</dd></div>
+      <div class="kv"><dt>Added</dt><dd>30 Nov 2026, 10:41</dd></div>
+      <div class="kv"><dt>Type</dt><dd>application/pdf</dd></div>
+      <div class="kv"><dt>Seen by</dt><dd>Every app that can read shared storage</dd></div>
+    </dl>
+    <div class="grp">
+      <div class="kv" style="flex-direction: column; align-items: stretch; gap: 8px; padding-top: 14px; padding-bottom: 14px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; font-weight: 600;">SHA-256 checksum</span><span style="font-size: 13px; color: var(--mu);">Compare with the one the sender gave you</span></span>
+          <button class="mini" onClick="{{calc}}" style="background: var(--ac); color: var(--on);">{{hashBtn}}</button>
+        </div>
+        <sc-if value="{{hasHash}}" hint-placeholder-val="{{ false }}">
+          <code style="font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.5; word-break: break-all; padding: 10px 12px; border-radius: 14px; background: var(--chip);">9f2c 41e0 7ab3 d58c 0e61 22fa 8c4d 1b97 3e0a 5d66 f2c8 914b 07de a3b5 6c19 e480</code>
+        </sc-if>
+      </div>
+    </div>
+    <a href="{{L}}Trash.dc.html" style="align-self: center; height: 48px; padding: 0 22px; border-radius: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; color: var(--ac); flex: none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"></path></svg>Move to Trash</a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { hash: false }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      themeName: lt ? 'Light' : 'Dark',
+      schemeName: this.props.scheme || 'Apricot',
+      hasHash: this.state.hash,
+      hashBtn: this.state.hash ? 'Copy' : 'Work it out',
+      calc: () => this.setState({ hash: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

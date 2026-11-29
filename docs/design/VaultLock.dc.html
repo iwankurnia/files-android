@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files vault, locked</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.cookie{clip-path:polygon(100.0% 50.0%,98.7% 54.3%,95.6% 58.0%,92.2% 61.3%,90.0% 64.6%,89.6% 68.5%,90.1% 73.1%,90.1% 78.1%,88.3% 82.1%,84.6% 84.6%,79.8% 85.5%,75.1% 85.8%,71.3% 86.9%,68.5% 89.6%,65.8% 93.5%,62.7% 97.2%,58.7% 99.2%,54.3% 98.7%,50.0% 96.3%,46.2% 93.5%,42.6% 91.9%,38.7% 92.2%,34.2% 93.5%,29.3% 94.3%,25.0% 93.3%,21.9% 90.1%,20.2% 85.5%,19.1% 80.9%,17.4% 77.4%,14.2% 75.1%,9.9% 73.1%,5.7% 70.7%,3.0% 67.1%,2.8% 62.7%,4.4% 58.0%,6.5% 53.8%,7.4% 50.0%,6.5% 46.2%,4.4% 42.0%,2.8% 37.3%,3.0% 32.9%,5.7% 29.3%,9.9% 26.9%,14.2% 24.9%,17.4% 22.6%,19.1% 19.1%,20.2% 14.5%,21.9% 9.9%,25.0% 6.7%,29.3% 5.7%,34.2% 6.5%,38.7% 7.8%,42.6% 8.1%,46.2% 6.5%,50.0% 3.7%,54.3% 1.3%,58.7% 0.8%,62.7% 2.8%,65.8% 6.5%,68.5% 10.4%,71.3% 13.1%,75.1% 14.2%,79.8% 14.5%,84.6% 15.4%,88.3% 17.9%,90.1% 21.9%,90.1% 26.9%,89.6% 31.5%,90.0% 35.4%,92.2% 38.7%,95.6% 42.0%,98.7% 45.7%)}
+.dot{width:14px;height:14px;border-radius:7px;border:2px solid var(--ol);box-sizing:border-box}
+.dot.on{background:var(--ac);border-color:var(--ac)}
+.key{height:64px;border-radius:32px;background:var(--card);font-size:26px;font-weight:600;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; padding: 48px 12px 28px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 18px;">
+    <a href="{{L}}Main.dc.html" aria-label="Back to home" class="circ" style="align-self: flex-start;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <span class="cookie" style="width: 104px; height: 104px; background: var(--co); color: var(--onco); display: flex; align-items: center; justify-content: center; margin-top: 6px;"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8 10.5V7.5a4 4 0 018 0v3"></path><path d="M12 14.5v2.5"></path></svg></span>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;">
+      <h1 style="margin: 0; font-size: 40px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Vault</h1>
+      <p style="margin: 0; max-width: 300px; font-size: 14px; line-height: 1.45; color: var(--mu);">The same vault as Gallery's Hidden, one PIN for both. Encrypted on this phone; other apps, file managers and a computer over USB see nothing in here.</p>
+    </div>
+    <div aria-label="{{dotsLabel}}" role="img" style="display: flex; gap: 14px; margin-top: 4px;">
+      <sc-for list="{{dots}}" as="d" hint-placeholder-count="6"><span class="dot {{d.cls}}"></span></sc-for>
+    </div>
+    <div style="width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto;">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="9">
+        <button class="key" onClick="{{k.press}}">{{k.n}}</button>
+      </sc-for>
+      <a href="{{L}}Vault.dc.html" class="key" aria-label="Unlock with fingerprint" style="background: var(--ac); color: var(--on);"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5a8 8 0 0111 0"></path><path d="M5 11a7 7 0 0114 0v2"></path><path d="M8.5 20a10 10 0 01-1-5v-3.5a4.5 4.5 0 019 0V14"></path><path d="M12 11.5V15a8 8 0 001.5 5"></path><path d="M16.5 18.5a10 10 0 01-.5-2.5"></path></svg></a>
+      <button class="key" onClick="{{zero}}">0</button>
+      <button class="key" aria-label="Delete digit" onClick="{{del}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10a2 2 0 012 2v10a2 2 0 01-2 2H9l-6-7z"></path><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"></path></svg></button>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: var(--mu); text-align: center;">Locks again when you leave Files or after 1 minute.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { n: 2 }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const n = this.state.n;
+    const add = () => this.setState({ n: Math.min(6, n + 1) });
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      dots: [0, 1, 2, 3, 4, 5].map((i) => ({ cls: i < n ? 'on' : '' })),
+      dotsLabel: n + ' of 6 PIN digits entered',
+      keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => ({ n: k, press: add })),
+      zero: add,
+      del: () => this.setState({ n: Math.max(0, n - 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

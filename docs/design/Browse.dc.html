@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files browse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.94);--glass:rgba(36,40,43,.94);--sh:0 8px 24px rgba(0,0,0,.45);--dim:rgba(0,0,0,.6);--sheet:#1d2022;--k-img:#1f3a4f;--k-imgf:#a6d4ff;--k-vid:#4a2236;--k-vidf:#ffb3cf;--k-aud:#3a2d52;--k-audf:#d6c2ff;--k-doc:#22355a;--k-docf:#b0c8ff;--k-pdf:#55261c;--k-pdff:#ffb59f;--k-xls:#1f4128;--k-xlsf:#a6dcae;--k-zip:#4a3a12;--k-zipf:#ffd46b;--k-apk:#2c4220;--k-apkf:#bfe39a;--k-txt:#2e3236;--k-txtf:#d0d6da;--warn:#ffb4ab;--warnbg:#5c1d17;--onwarn:#ffdad6}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.94);--glass:rgba(236,230,226,.96);--sh:0 8px 24px rgba(60,40,30,.18);--dim:rgba(30,20,15,.4);--sheet:#FFFFFF;--k-img:#d9ecff;--k-imgf:#11466e;--k-vid:#ffd9e6;--k-vidf:#7a1f48;--k-aud:#ebdfff;--k-audf:#4b2f7d;--k-doc:#dbe4ff;--k-docf:#1d3a7a;--k-pdf:#ffdcd2;--k-pdff:#8a2d16;--k-xls:#d4f0d9;--k-xlsf:#1d5a2b;--k-zip:#ffefc2;--k-zipf:#6b4c00;--k-apk:#dff2c9;--k-apkf:#36561a;--k-txt:#e8eaec;--k-txtf:#3d4347;--warn:#ba1a1a;--warnbg:#ffdad6;--onwarn:#410002}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.94);--glass:rgba(40,42,47,.94);--sheet:#1f2227}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.94);--glass:rgba(232,232,240,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.94);--glass:rgba(38,43,37,.94);--sheet:#1e221d}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.94);--glass:rgba(232,236,227,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:44px;padding:0 18px;border-radius:22px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;flex:none;white-space:nowrap;box-sizing:border-box}
+.pill.ac{background:var(--ac);color:var(--on)}
+.pill.co{background:var(--co);color:var(--onco)}
+.h1{margin:0;font-size:46px;line-height:1;font-weight:720;font-stretch:118%;letter-spacing:-1px}
+.sub{margin:0;font-size:14px;color:var(--mu);font-variant-numeric:tabular-nums}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:64px;padding:10px 14px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:14px;width:100%}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.grp > :only-child{border-radius:22px}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:13px;line-height:1.35;color:var(--mu);font-variant-numeric:tabular-nums}
+.ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;font-size:11px;font-weight:750;letter-spacing:.4px}
+.k-fold{background:var(--co);color:var(--onco)}
+.k-img{background:var(--k-img);color:var(--k-imgf)}
+.k-vid{background:var(--k-vid);color:var(--k-vidf)}
+.k-aud{background:var(--k-aud);color:var(--k-audf)}
+.k-doc{background:var(--k-doc);color:var(--k-docf)}
+.k-pdf{background:var(--k-pdf);color:var(--k-pdff)}
+.k-xls{background:var(--k-xls);color:var(--k-xlsf)}
+.k-zip{background:var(--k-zip);color:var(--k-zipf)}
+.k-apk{background:var(--k-apk);color:var(--k-apkf)}
+.k-txt{background:var(--k-txt);color:var(--k-txtf)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:170px;background:linear-gradient(180deg,var(--fade) 0%,var(--scrim) 70%);pointer-events:none}
+.nav{position:absolute;left:12px;right:12px;bottom:28px;height:60px;display:flex;align-items:center;justify-content:space-between}
+.nav .segs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.navc{width:56px;height:56px;border-radius:28px;background:var(--glass);color:var(--tx);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh);flex:none}
+.segs{display:flex;padding:6px;border-radius:30px;background:var(--glass);box-shadow:var(--sh)}
+.seg{height:44px;padding:0 15px;border-radius:22px;font-size:14px;font-weight:600;color:var(--ui);display:flex;align-items:center}
+.seg.on{background:var(--co);color:var(--onco)}
+.fab{width:60px;height:60px;border-radius:30px;background:var(--ac);color:var(--on);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh);flex:none}
+.chip{height:40px;padding:0 14px;border-radius:20px;background:var(--chip);font-size:13px;font-weight:600;color:var(--ui);white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--ac);color:var(--on)}
+.crumb{height:36px;padding:0 14px;border-radius:18px;background:var(--card);font-size:13px;font-weight:600;color:var(--ui);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
+.crumb.on{background:var(--co);color:var(--onco)}
+.p1{background:linear-gradient(180deg,#f7c58a 0%,#ee8a5f 40%,#a24a5c 58%,#26405c 59%,#122a42 100%)}
+.p4{background:linear-gradient(180deg,#9ad7f2 0 45%,#3f9ec2 45% 60%,#f1ddb0 60%)}
+.p8{background:radial-gradient(ellipse 30% 26% at 50% 60%,#e8913a 0 99%,transparent 100%),radial-gradient(circle at 50% 36%,#f0a24c 0 14%,transparent 14.5%),linear-gradient(180deg,#e9e1d4,#cfc3b0)}
+.gt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gt .big{height:100px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:780;letter-spacing:.6px}
+.gt b{font-size:13px;font-weight:600;line-height:1.3;padding:0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.gt small{font-size:12px;color:var(--mu);padding:0 4px;margin-top:-3px;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 170px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <a href="{{back}}" aria-label="Back" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+        <span style="flex: 1;"></span>
+        <button class="circ" onClick="{{flipView}}" aria-label="{{viewLabel}}">
+          <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2.5"></rect><rect x="13" y="4" width="7" height="7" rx="2.5"></rect><rect x="4" y="13" width="7" height="7" rx="2.5"></rect><rect x="13" y="13" width="7" height="7" rx="2.5"></rect></svg></sc-if>
+          <sc-if value="{{isGrid}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 6.5h14M5 12h14M5 17.5h14"></path></svg></sc-if>
+        </button>
+        <a href="{{L}}Select.dc.html" class="pill">Select</a>
+      </div>
+
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 class="h1">{{title}}</h1>
+        <p class="sub">{{subtitle}}</p>
+      </div>
+
+      <nav aria-label="Path" style="display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 0 4px;">
+        <sc-for list="{{crumbs}}" as="c" hint-placeholder-count="2">
+          <sc-if value="{{c.sep}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--mu);"><path d="M9 5l7 7-7 7"></path></svg></sc-if>
+          <span class="crumb {{c.cls}}">{{c.n}}</span>
+        </sc-for>
+      </nav>
+
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <div role="radiogroup" aria-label="Sort by" style="display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; padding-left: 4px;">
+          <sc-for list="{{sorts}}" as="o" hint-placeholder-count="4">
+            <button role="radio" aria-checked="{{o.on}}" class="chip {{o.cls}}" onClick="{{o.pick}}">{{o.n}}</button>
+          </sc-for>
+        </div>
+        <button onClick="{{flipOrder}}" aria-label="{{orderLabel}}" class="chip" style="padding: 0 14px 0 10px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{orderIcon}}"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>{{orderShort}}
+        </button>
+      </div>
+
+      <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">
+          <sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+            <a href="{{it.href}}" class="row" aria-label="{{it.n}}, {{it.meta}}">
+              <sc-if value="{{it.isFold}}" hint-placeholder-val="{{ true }}"><span class="ic k-fold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8.5a2 2 0 01-2 2h-13a2 2 0 01-2-2z"></path></svg></span></sc-if>
+              <sc-if value="{{it.isImg}}" hint-placeholder-val="{{ false }}"><span class="ic {{it.thumb}}"></span></sc-if>
+              <sc-if value="{{it.isLabel}}" hint-placeholder-val="{{ false }}"><span class="ic {{it.k}}">{{it.lbl}}</span></sc-if>
+              <span class="txt"><span class="t1">{{it.n}}</span><span class="t2">{{it.meta}}</span></span>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{isGrid}}" hint-placeholder-val="{{ false }}">
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px;">
+          <sc-for list="{{items}}" as="it" hint-placeholder-count="9">
+            <a href="{{it.href}}" class="gt" aria-label="{{it.n}}, {{it.meta}}">
+              <sc-if value="{{it.isFold}}" hint-placeholder-val="{{ true }}"><span class="big k-fold"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8.5a2 2 0 01-2 2h-13a2 2 0 01-2-2z"></path></svg></span></sc-if>
+              <sc-if value="{{it.isImg}}" hint-placeholder-val="{{ false }}"><span class="big {{it.thumb}}"></span></sc-if>
+              <sc-if value="{{it.isLabel}}" hint-placeholder-val="{{ false }}"><span class="big {{it.k}}">{{it.lbl}}</span></sc-if>
+              <b>{{it.n}}</b><small>{{it.short}}</small>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+
+  <div class="fade" aria-hidden="true"></div>
+
+  <sc-if value="{{progress}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 12px; right: 12px; bottom: 104px; padding: 12px 8px 12px 16px; border-radius: 26px; background: var(--co); color: var(--onco); display: flex; align-items: center; gap: 12px; box-shadow: var(--sh);">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0;">
+        <span style="font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Copying Wedding 2024.mp4 to phone</span>
+        <span style="height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden;"><span style="display: block; width: 38%; height: 100%; border-radius: 3px; background: var(--ac);"></span></span>
+        <span style="font-size: 12px; font-variant-numeric: tabular-nums;">4.6 of 12.1 GB · 21 MB/s · about 6 min left</span>
+      </span>
+      <button class="pill" style="background: var(--bg); color: var(--tx);">Cancel</button>
+    </div>
+  </sc-if>
+
+  <nav class="nav" aria-label="Main views">
+    <button aria-label="New folder" class="navc"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+    <div class="segs">
+      <a href="{{L}}Main.dc.html" class="seg">Home</a>
+      <a href="{{L}}Browse.dc.html" class="seg on" aria-current="page">Browse</a>
+      <a href="{{L}}Clean.dc.html" class="seg">Clean</a>
+    </div>
+    <a href="{{L}}Search.dc.html" aria-label="Search" class="fab"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"place":{"editor":"enum","options":["Phone","Download","NAS"],"default":"Phone"},"progress":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'list', sort: 'Name', asc: true }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const L = lt ? 'Light' : '';
+    const place = this.props.place || 'Phone';
+    const KB = 1024, MB = KB * 1024, GB = MB * 1024;
+    const F = (n, items, d) => ({ n, fold: true, items, d, s: 0, t: 'folder' });
+    const X = (n, s, d, t, extra) => Object.assign({ n, fold: false, s, d, t }, extra || {});
+    const sets = {
+      Phone: [
+        F('Android', 2, 40), F('DCIM', 3, 1), F('Documents', 64, 5), F('Download', 212, 0), F('Movies', 18, 12),
+        F('Music', 1036, 30), F('Pictures', 5, 3), F('Recordings', 41, 9), F('Ringtones', 6, 200),
+        X('contacts-backup.vcf', 48 * KB, 21, 'txt'), X('router-notes.txt', 3 * KB, 4, 'txt', { href: L + 'Text.dc.html' })
+      ],
+      Download: [
+        F('Telegram', 486, 2),
+        X('Boarding pass CGK–DPS.pdf', 412 * KB, 0, 'pdf', { href: L + 'Pdf.dc.html' }),
+        X('Bali trip photos.zip', 1.2 * GB, 1, 'zip', { href: L + 'Archive.dc.html' }),
+        X('Budget 2027.xlsx', 86 * KB, 3, 'xls'),
+        X('Bengawan Solo.mp3', 6.1 * MB, 6, 'aud', { href: L + 'Audio.dc.html' }),
+        X('signal-7.21.apk', 108 * MB, 8, 'apk', { href: L + 'Apk.dc.html' }),
+        X('IMG_1774.jpg', 3.4 * MB, 9, 'img', { thumb: 'p4' }),
+        X('Invoice NOV-2026.pdf', 220 * KB, 10, 'pdf', { href: L + 'Pdf.dc.html' }),
+        X('Screen recording 1124.mp4', 84 * MB, 14, 'vid')
+      ],
+      NAS: [
+        F('Extras', 23, 60),
+        X('Wedding 2024.mp4', 12.1 * GB, 400, 'vid'),
+        X('Home video 2019.mkv', 3.8 * GB, 1900, 'vid'),
+        X('Kids recital.mov', 2.2 * GB, 700, 'vid'),
+        X('Lebaran 2025.mp4', 5.4 * GB, 600, 'vid'),
+        X('Subtitles.zip', 1.4 * MB, 380, 'zip', { href: L + 'Archive.dc.html' }),
+        X('Poster.jpg', 2.1 * MB, 400, 'img', { thumb: 'p8' })
+      ]
+    };
+    const head = {
+      Phone: { title: 'Phone', sub: 'Internal storage · 41.6 GB free', crumbs: ['Phone'], back: L + 'Main.dc.html' },
+      Download: { title: 'Download', sub: '212 items · 3.4 GB', crumbs: ['Phone', 'Download'], back: L + 'Browse.dc.html' },
+      NAS: { title: 'Films', sub: 'Home NAS · SMB · 31 items', crumbs: ['Home NAS', 'Media', 'Films'], back: L + 'Network.dc.html' }
+    }[place];
+    const lbl = { pdf: 'PDF', zip: 'ZIP', xls: 'XLS', apk: 'APK', txt: 'TXT', aud: 'MP3', vid: 'VID', doc: 'DOC' };
+    const fmt = (s) => s >= GB ? (s / GB).toFixed(1) + ' GB' : s >= MB ? (s / MB).toFixed(1) + ' MB' : Math.round(s / KB) + ' KB';
+    const day = (d) => d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? d + ' days ago' : d < 365 ? new Date(2026, 10, 30 - d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : new Date(2026, 10, 30 - d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const key = { Name: (x) => x.n.toLowerCase(), Date: (x) => x.d, Size: (x) => x.fold ? x.items : x.s, Type: (x) => x.t + x.n.toLowerCase() }[this.state.sort];
+    const cmp = (a, b) => { const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
+    let list = sets[place].slice();
+    const folders = list.filter((x) => x.fold).sort(cmp);
+    const files = list.filter((x) => !x.fold).sort(cmp);
+    if (!this.state.asc) { folders.reverse(); files.reverse(); }
+    const items = folders.concat(files).map((x) => ({
+      n: x.n,
+      href: x.href || (x.n === 'Download' ? L + 'FolderDownload.dc.html' : x.t === 'img' ? L + 'Photo.dc.html' : x.t === 'vid' ? L + 'Video.dc.html' : '#'),
+      isFold: x.fold, isImg: !!x.thumb, isLabel: !x.fold && !x.thumb,
+      thumb: x.thumb || '', k: 'k-' + x.t, lbl: lbl[x.t] || '',
+      meta: x.fold ? x.items.toLocaleString('en-GB') + ' items · ' + day(x.d) : fmt(x.s) + ' · ' + day(x.d),
+      short: x.fold ? x.items.toLocaleString('en-GB') + ' items' : fmt(x.s)
+    }));
+    const words = { Name: ['A to Z', 'Z to A'], Date: ['Newest', 'Oldest'], Size: ['Smallest', 'Largest'], Type: ['A to Z', 'Z to A'] }[this.state.sort];
+    const isList = this.state.view === 'list';
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L, title: head.title, subtitle: head.sub, back: head.back,
+      crumbs: head.crumbs.map((n, i) => ({ n, sep: i > 0, cls: i === head.crumbs.length - 1 ? 'on' : '' })),
+      isList, isGrid: !isList,
+      flipView: () => this.setState({ view: isList ? 'grid' : 'list' }),
+      viewLabel: isList ? 'Show as grid' : 'Show as list',
+      sorts: ['Name', 'Date', 'Size', 'Type'].map((n) => ({ n, on: this.state.sort === n, cls: this.state.sort === n ? 'on' : '', pick: () => this.setState({ sort: n, asc: n === 'Name' || n === 'Type' }) })),
+      flipOrder: () => this.setState({ asc: !this.state.asc }),
+      orderShort: this.state.asc ? words[0] : words[1],
+      orderLabel: 'Order: ' + (this.state.asc ? words[0] : words[1]) + '. Tap to reverse.',
+      orderIcon: { transform: this.state.asc ? 'none' : 'rotate(180deg)', transition: 'transform 200ms' },
+      items,
+      progress: !!this.props.progress
+    };
+  }
+}
+</script>
+</body>
+</html>

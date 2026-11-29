@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files, move to</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.96);--sh:0 8px 24px rgba(0,0,0,.45)}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.96);--sh:0 8px 24px rgba(60,40,30,.18)}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:56px;padding:0 22px;border-radius:28px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:650;flex:none;white-space:nowrap;box-sizing:border-box}
+.pill.ac{background:var(--ac);color:var(--on)}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:64px;padding:10px 14px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:14px;width:100%}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t1{font-size:16px;font-weight:600}
+.t2{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--co);color:var(--onco)}
+.ic.add{background:transparent;border:2px dashed var(--ol);box-sizing:border-box;color:var(--tx)}
+.loc{height:40px;padding:0 14px;border-radius:20px;background:var(--chip);font-size:13px;font-weight:600;color:var(--ui);white-space:nowrap;flex:none;display:inline-flex;align-items:center}
+.loc.on{background:var(--ac);color:var(--on)}
+.crumb{height:36px;padding:0 14px;border-radius:18px;background:var(--card);font-size:13px;font-weight:600;color:var(--ui);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
+.crumb.on{background:var(--co);color:var(--onco)}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 200px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <a href="{{L}}Select.dc.html" aria-label="Cancel" class="circ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 40px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Move 3 items</h1>
+        <p style="margin: 0; font-size: 14px; color: var(--mu);">From Download · 1.2 GB</p>
+      </div>
+      <div role="radiogroup" aria-label="Drive" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px;">
+        <sc-for list="{{locs}}" as="l" hint-placeholder-count="4">
+          <button role="radio" aria-checked="{{l.on}}" class="loc {{l.cls}}" onClick="{{l.pick}}">{{l.n}}</button>
+        </sc-for>
+      </div>
+      <nav aria-label="Path" style="display: flex; align-items: center; gap: 4px; padding: 0 4px;">
+        <sc-for list="{{crumbs}}" as="c" hint-placeholder-count="2">
+          <sc-if value="{{c.sep}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--mu);"><path d="M9 5l7 7-7 7"></path></svg></sc-if>
+          <span class="crumb {{c.cls}}">{{c.n}}</span>
+        </sc-for>
+      </nav>
+      <div class="grp">
+        <sc-for list="{{folders}}" as="f" hint-placeholder-count="4">
+          <button class="row">
+            <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8.5a2 2 0 01-2 2h-13a2 2 0 01-2-2z"></path></svg></span>
+            <span class="txt"><span class="t1">{{f.n}}</span><span class="t2">{{f.meta}}</span></span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--mu);"><path d="M9 5l7 7-7 7"></path></svg>
+          </button>
+        </sc-for>
+        <button class="row">
+          <span class="ic add"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+          <span class="txt"><span class="t1">New folder here</span></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 230px; background: linear-gradient(180deg, var(--fade) 0%, var(--scrim) 45%); pointer-events: none;"></div>
+
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex; flex-direction: column; gap: 12px;">
+    <sc-if value="{{crossDrive}}" hint-placeholder-val="{{ false }}">
+      <p role="note" style="margin: 0; padding: 0 8px; font-size: 13px; line-height: 1.4; color: var(--mu);">Another drive: the files are copied first, checked, and only then removed from Download.</p>
+    </sc-if>
+    <div style="display: flex; gap: 8px;">
+      <a href="{{L}}Select.dc.html" class="pill">Cancel</a>
+      <a href="{{L}}Conflict.dc.html" class="pill ac" style="flex: 1;">Move to {{target}}</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { loc: 'Phone' }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const F = (n, meta) => ({ n, meta });
+    const data = {
+      Phone: { path: ['Phone', 'Documents'], folders: [F('Car', '6 items'), F('ID', '4 items'), F('Travel', '22 items'), F('Work', '31 items')] },
+      'SD card': { path: ['SD card'], folders: [F('Backup', '1,204 items'), F('Music', '880 items'), F('Work', '57 items')] },
+      'USB drive': { path: ['USB drive'], folders: [F('Backup', '310 items'), F('Photos 2025', '2,410 items')] },
+      'Home NAS': { path: ['Home NAS', 'Paperwork'], folders: [F('Invoices 2025', '48 items'), F('Tax', '19 items'), F('Travel', '140 items')] }
+    };
+    const d = data[this.state.loc];
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      locs: Object.keys(data).map((n) => ({ n, on: this.state.loc === n, cls: this.state.loc === n ? 'on' : '', pick: () => this.setState({ loc: n }) })),
+      crumbs: d.path.map((n, i) => ({ n, sep: i > 0, cls: i === d.path.length - 1 ? 'on' : '' })),
+      folders: d.folders,
+      target: d.path[d.path.length - 1],
+      crossDrive: this.state.loc !== 'Phone'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files APK details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;family=Roboto+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.96);--sh:0 8px 24px rgba(0,0,0,.45);--k-apk:#2c4220;--k-apkf:#bfe39a}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.96);--sh:0 8px 24px rgba(60,40,30,.18);--k-apk:#dff2c9;--k-apkf:#36561a}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.grp{display:flex;flex-direction:column;gap:2px;margin:0}
+.kv{min-height:56px;padding:10px 16px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:12px;width:100%}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.grp > :only-child{border-radius:22px}
+.kv dt{width:96px;flex:none;font-size:13px;color:var(--mu)}
+.kv dd{margin:0;flex:1;min-width:0;font-size:15px;line-height:1.35;word-break:break-word}
+.perm{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 0}
+.perm i{width:8px;height:8px;border-radius:4px;background:var(--ac);flex:none}
+.big{height:56px;padding:0 22px;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:650;box-sizing:border-box}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <a href="{{L}}FolderDownload.dc.html" aria-label="Back to Download" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+      <div style="display: flex; gap: 16px; align-items: center; padding: 0 8px;">
+        <span style="width: 76px; height: 76px; border-radius: 26px; background: var(--k-apk); color: var(--k-apkf); display: flex; align-items: center; justify-content: center; flex: none;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></span>
+        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+          <h1 style="margin: 0; font-size: 32px; line-height: 1.05; font-weight: 720; font-stretch: 114%;">Signal</h1>
+          <p style="margin: 0; font-size: 14px; color: var(--mu); font-variant-numeric: tabular-nums;">Version 7.21.4 · 108 MB</p>
+          <p style="margin: 0; font-size: 13px; color: var(--mu);">signal-7.21.apk · Download</p>
+        </div>
+      </div>
+      <div style="padding: 14px 16px; border-radius: 22px; background: var(--co); color: var(--onco); display: flex; gap: 12px; align-items: flex-start;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px;"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        <span style="font-size: 14px; line-height: 1.45;">Newer than the one on this phone (7.18.2), and signed by the same developer key. Safe to update over it.</span>
+      </div>
+      <dl class="grp">
+        <div class="kv"><dt>Package</dt><dd style="font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 13px;">org.thoughtcrime.securesms</dd></div>
+        <div class="kv"><dt>Needs</dt><dd>Android 9 or newer · this phone has 17</dd></div>
+        <div class="kv"><dt>Signed by</dt><dd style="font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 12.5px;">29 F3 4E 5F 27 F2 11 B4 … 0C 5A 3F 7D</dd></div>
+        <div class="kv"><dt>Built for</dt><dd>arm64-v8a, armeabi-v7a</dd></div>
+      </dl>
+      <div class="grp">
+        <button class="kv" onClick="{{flipPerms}}" aria-expanded="{{open}}" style="padding-top: 14px; padding-bottom: 14px;">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 16px; font-weight: 600;">Asks for 14 permissions</span><span style="font-size: 13px; color: var(--mu);">Android asks you again before each one is used</span></span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{caret}}"><path d="M6 9l6 6 6-6"></path></svg>
+        </button>
+        <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+          <div class="kv" style="flex-direction: column; align-items: stretch; gap: 0; padding-top: 8px; padding-bottom: 8px;">
+            <sc-for list="{{perms}}" as="p" hint-placeholder-count="6"><span class="perm"><i aria-hidden="true"></i>{{p}}</span></sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(180deg, var(--fade) 0%, var(--scrim) 55%); pointer-events: none;"></div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex; gap: 8px;">
+    <a href="{{L}}Archive.dc.html" class="big" style="background: var(--chip);">Look inside</a>
+    <button class="big" style="flex: 1; background: var(--ac); color: var(--on); box-shadow: var(--sh);">Update app</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { open: true }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const o = this.state.open;
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      open: o, flipPerms: () => this.setState({ open: !o }),
+      caret: { transform: o ? 'rotate(180deg)' : 'none', transition: 'transform 160ms', color: 'var(--mu)', flex: 'none' },
+      perms: ['Camera', 'Microphone', 'Contacts', 'Phone calls', 'Nearby devices', 'Notifications', 'Run at startup', '7 more, all normal']
+    };
+  }
+}
+</script>
+</body>
+</html>

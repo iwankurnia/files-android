@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files duplicates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.96);--sh:0 8px 24px rgba(0,0,0,.45);--k-img:#1f3a4f;--k-imgf:#a6d4ff;--k-vid:#4a2236;--k-vidf:#ffb3cf;--k-pdf:#55261c;--k-pdff:#ffb59f;--k-zip:#4a3a12;--k-zipf:#ffd46b}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.96);--sh:0 8px 24px rgba(60,40,30,.18);--k-img:#d9ecff;--k-imgf:#11466e;--k-vid:#ffd9e6;--k-vidf:#7a1f48;--k-pdf:#ffdcd2;--k-pdff:#8a2d16;--k-zip:#ffefc2;--k-zipf:#6b4c00}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:44px;padding:0 18px;border-radius:22px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;flex:none;white-space:nowrap;box-sizing:border-box}
+.grpcard{padding:12px;border-radius:26px;background:var(--card);display:flex;flex-direction:column;gap:6px}
+.gh{display:flex;align-items:center;gap:10px;padding:2px 4px 6px}
+.gh b{flex:1;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh small{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums;flex:none}
+.it{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:18px;background:var(--bg);min-height:60px;box-sizing:border-box;width:100%}
+.it.del{background:var(--co);color:var(--onco)}
+.it.del .t2{color:var(--onco)}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.t1{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+.ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;font-size:10px;font-weight:750;letter-spacing:.4px}
+.k-img{background:var(--k-img);color:var(--k-imgf)}
+.k-vid{background:var(--k-vid);color:var(--k-vidf)}
+.k-pdf{background:var(--k-pdf);color:var(--k-pdff)}
+.k-zip{background:var(--k-zip);color:var(--k-zipf)}
+.p1{background:linear-gradient(180deg,#f7c58a 0%,#ee8a5f 40%,#a24a5c 58%,#26405c 59%,#122a42 100%)}
+.keep{height:26px;padding:0 10px;border-radius:13px;background:var(--chip);font-size:12px;font-weight:700;display:inline-flex;align-items:center;flex:none}
+.cb{width:26px;height:26px;border-radius:13px;border:2px solid var(--ol);box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center}
+.cb.on{background:var(--ac);border-color:var(--ac);color:var(--on)}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <a href="{{L}}Clean.dc.html" aria-label="Back to clean up" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+        <button class="pill" onClick="{{reset}}">Keep oldest of each</button>
+      </div>
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 46px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Duplicates</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 1.4; color: var(--mu);">Same size, same bytes. Names can differ. One copy of each always stays.</p>
+      </div>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <section class="grpcard" aria-label="{{g.title}}">
+          <div class="gh"><b>{{g.title}}</b><small>{{g.meta}}</small></div>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+            <button class="it {{it.cls}}" role="checkbox" aria-checked="{{it.on}}" aria-disabled="{{it.last}}" onClick="{{it.flip}}">
+              <span class="ic {{it.k}}">{{it.lbl}}</span>
+              <span class="txt"><span class="t1">{{it.path}}</span><span class="t2">{{it.when}}</span></span>
+              <sc-if value="{{it.keeping}}" hint-placeholder-val="{{ true }}"><span class="keep">Keep</span></sc-if>
+              <span class="cb {{it.cbCls}}"><sc-if value="{{it.on}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if></span>
+            </button>
+          </sc-for>
+        </section>
+      </sc-for>
+      <p style="margin: 0 8px; font-size: 13px; color: var(--mu); text-align: center;">182 more groups below</p>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(180deg, var(--fade) 0%, var(--scrim) 55%); pointer-events: none;"></div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex;">
+    <a href="{{L}}Trash.dc.html" style="flex: 1; height: 56px; border-radius: 28px; background: var(--ac); color: var(--on); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 650; box-shadow: var(--sh); font-variant-numeric: tabular-nums;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"></path></svg>{{cta}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { del: this.defaults() }; }
+  defaults() { return { '0-1': true, '0-2': true, '1-1': true, '2-1': true, '3-1': true }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const G = [
+      { title: 'Wedding 2024.mp4', size: 12.1 * 1024, k: 'k-vid', lbl: 'VID', items: [['Movies › Family', '14 Jun 2024'], ['Download', '2 Sep 2025'], ['WhatsApp › Video', '2 Sep 2025']] },
+      { title: 'Bali trip photos.zip', size: 1229, k: 'k-zip', lbl: 'ZIP', items: [['Download', 'Yesterday'], ['Download › Telegram', 'Yesterday']] },
+      { title: 'IMG_2041.jpg', size: 4.2, k: 'k-img p1', lbl: '', items: [['DCIM › Camera', 'Today'], ['Pictures › Bali', 'Today']] },
+      { title: 'Car insurance 2026.pdf', size: 1.6, k: 'k-pdf', lbl: 'PDF', items: [['Documents › Car', '18 Apr'], ['Download', '18 Apr']] }
+    ];
+    const del = this.state.del;
+    let mb = 0, n = 0;
+    const groups = G.map((g, gi) => {
+      const marked = g.items.filter((x, i) => del[gi + '-' + i]).length;
+      return {
+        title: g.title,
+        meta: (g.size >= 1024 ? (g.size / 1024).toFixed(1) + ' GB' : g.size + ' MB') + ' × ' + g.items.length,
+        items: g.items.map((x, i) => {
+          const id = gi + '-' + i;
+          const on = !!del[id];
+          if (on) { mb += g.size; n += 1; }
+          const last = !on && marked === g.items.length - 1;
+          return {
+            path: x[0], when: x[1], k: g.k, lbl: g.lbl, on, last, keeping: !on,
+            cls: on ? 'del' : '', cbCls: on ? 'on' : '',
+            flip: () => { if (last) return; this.setState({ del: { ...del, [id]: !on } }); }
+          };
+        })
+      };
+    });
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      groups,
+      cta: n === 0 ? 'Nothing marked' : 'Move ' + n + ' to Trash · ' + (mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb.toFixed(1) + ' MB'),
+      reset: () => this.setState({ del: this.defaults() })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files trash</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.96);--k-img:#1f3a4f;--k-imgf:#a6d4ff;--k-vid:#4a2236;--k-vidf:#ffb3cf;--k-pdf:#55261c;--k-pdff:#ffb59f;--k-zip:#4a3a12;--k-zipf:#ffd46b;--k-apk:#2c4220;--k-apkf:#bfe39a;--k-txt:#2e3236;--k-txtf:#d0d6da;--warnbg:#5c1d17;--onwarn:#ffdad6}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.96);--k-img:#d9ecff;--k-imgf:#11466e;--k-vid:#ffd9e6;--k-vidf:#7a1f48;--k-pdf:#ffdcd2;--k-pdff:#8a2d16;--k-zip:#ffefc2;--k-zipf:#6b4c00;--k-apk:#dff2c9;--k-apkf:#36561a;--k-txt:#e8eaec;--k-txtf:#3d4347;--warnbg:#ffdad6;--onwarn:#410002}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:56px;padding:0 22px;border-radius:28px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:650;flex:none;white-space:nowrap;box-sizing:border-box}
+.pill.warn{background:var(--warnbg);color:var(--onwarn)}
+.h2{margin:0;padding:0 8px;font-size:20px;font-weight:650;font-stretch:108%}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:64px;padding:10px 10px 10px 14px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:14px;width:100%}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.grp > :only-child{border-radius:22px}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;font-size:11px;font-weight:750;letter-spacing:.4px;opacity:.85}
+.k-img{background:var(--k-img);color:var(--k-imgf)}
+.k-vid{background:var(--k-vid);color:var(--k-vidf)}
+.k-pdf{background:var(--k-pdf);color:var(--k-pdff)}
+.k-zip{background:var(--k-zip);color:var(--k-zipf)}
+.k-apk{background:var(--k-apk);color:var(--k-apkf)}
+.k-txt{background:var(--k-txt);color:var(--k-txtf)}
+.p6{background:radial-gradient(circle at 50% 40%,#e3b693 0 17%,transparent 17.5%),radial-gradient(ellipse 45% 35% at 50% 100%,#2f4858 0 99%,transparent 100%),linear-gradient(180deg,#9cc3b8,#7fa89d)}
+.p11{background:linear-gradient(160deg,#5b6f80,#2c3b48)}
+.days{height:26px;padding:0 10px;border-radius:13px;background:var(--chip);font-size:12px;font-weight:650;display:inline-flex;align-items:center;align-self:flex-start;font-variant-numeric:tabular-nums}
+.days.soon{background:var(--warnbg);color:var(--onwarn)}
+.rs{width:44px;height:44px;border-radius:22px;background:var(--co);color:var(--onco);display:flex;align-items:center;justify-content:center;flex:none}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 140px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <a href="{{L}}Main.dc.html" aria-label="Back to home" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 46px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Trash</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 1.4; color: var(--mu); font-variant-numeric: tabular-nums;">{{summary}}</p>
+      </div>
+      <p style="margin: 0; padding: 14px 16px; border-radius: 22px; background: var(--co); color: var(--onco); font-size: 14px; line-height: 1.45;">This is Android's own bin, so photos you delete in Gallery wait here too. Each item goes for good 30 days after it was trashed.</p>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+        <section style="display: flex; flex-direction: column; gap: 8px;">
+          <h2 class="h2">{{g.title}}</h2>
+          <div class="grp">
+            <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+              <div class="row">
+                <span class="ic {{it.k}}">{{it.lbl}}</span>
+                <span class="txt"><span class="t1">{{it.n}}</span><span class="t2">{{it.meta}}</span><span class="days {{it.soonCls}}">{{it.left}}</span></span>
+                <button class="rs" aria-label="Restore {{it.n}}" onClick="{{it.restore}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9A8 8 0 1112 20"></path><path d="M4 4v5h5"></path></svg></button>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 40px 8px; font-size: 16px; color: var(--mu); text-align: center;">Trash is empty.</p>
+      </sc-if>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 170px; background: linear-gradient(180deg, var(--fade) 0%, var(--scrim) 55%); pointer-events: none;"></div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex; gap: 8px;">
+    <button class="pill" style="flex: 1;" onClick="{{restoreAll}}">Restore all</button>
+    <button class="pill warn" style="flex: 1;">Empty trash</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { gone: {} }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const T = (id, n, k, lbl, from, size, mb, left) => ({ id, n, k, lbl, from, size, mb, left });
+    const all = [
+      T(1, 'Screen recording 1102.mp4', 'k-vid', '', 'Download', '212 MB', 212, 2),
+      T(2, 'IMG_1650.jpg', 'k-img p6', '', 'Gallery · Camera', '3.9 MB', 3.9, 3),
+      T(3, 'old-router-backup.zip', 'k-zip', 'ZIP', 'Documents', '1.4 GB', 1434, 6),
+      T(4, 'Invoice SEP-2026.pdf', 'k-pdf', 'PDF', 'Download', '208 KB', 0.2, 19),
+      T(5, 'IMG_1702.jpg', 'k-img p11', '', 'Gallery · Camera', '4.2 MB', 4.2, 24),
+      T(6, 'shopee-3.41.apk', 'k-apk', 'APK', 'Download', '96 MB', 96, 27),
+      T(7, 'draft-letter.txt', 'k-txt', 'TXT', 'Documents', '4 KB', 0, 29)
+    ];
+    const gone = this.state.gone;
+    const live = all.filter((x) => !gone[x.id]);
+    const mk = (x) => ({ n: x.n, k: x.k, lbl: x.lbl, meta: 'From ' + x.from + ' · ' + x.size, left: x.left === 1 ? '1 day left' : x.left + ' days left', soonCls: x.left <= 3 ? 'soon' : '', restore: () => this.setState({ gone: { ...gone, [x.id]: true } }) });
+    const groups = [
+      { title: 'Going this week', items: live.filter((x) => x.left <= 7).map(mk) },
+      { title: 'Later', items: live.filter((x) => x.left > 7).map(mk) }
+    ].filter((g) => g.items.length);
+    const mb = live.reduce((a, x) => a + x.mb, 0);
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      groups, empty: live.length === 0,
+      summary: live.length + (live.length === 1 ? ' item · ' : ' items · ') + (mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB') + ' you can get back',
+      restoreAll: () => { const g = {}; all.forEach((x) => { g[x.id] = true; }); this.setState({ gone: g }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

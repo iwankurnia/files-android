@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files clean up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.94);--glass:rgba(36,40,43,.94);--sh:0 8px 24px rgba(0,0,0,.45);--k-imgf:#a6d4ff;--k-vidf:#ffb3cf;--k-audf:#d6c2ff;--k-apkf:#bfe39a}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.94);--glass:rgba(236,230,226,.96);--sh:0 8px 24px rgba(60,40,30,.18);--k-imgf:#11466e;--k-vidf:#7a1f48;--k-audf:#4b2f7d;--k-apkf:#36561a}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.94);--glass:rgba(40,42,47,.94)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.94);--glass:rgba(232,232,240,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.94);--glass:rgba(38,43,37,.94)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.94);--glass:rgba(232,236,227,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:40px;padding:0 16px;border-radius:20px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:650;flex:none;white-space:nowrap;box-sizing:border-box}
+.cap{margin:0;padding:0 8px;font-size:13px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--ac)}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:72px;padding:12px 12px 12px 16px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:12px;width:100%}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t1{font-size:16px;font-weight:600}
+.t2{font-size:13px;line-height:1.35;color:var(--mu)}
+.amt{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;font-variant-numeric:tabular-nums}
+.amt b{font-size:16px;font-weight:700}
+.amt small{font-size:12px;color:var(--mu)}
+.bar{height:14px;border-radius:7px;background:var(--chip);overflow:hidden;display:flex;gap:2px}
+.bar > span{display:block;height:100%}
+.lg{display:flex;align-items:center;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.lg i{width:10px;height:10px;border-radius:5px;flex:none}
+.fade{position:absolute;left:0;right:0;bottom:0;height:170px;background:linear-gradient(180deg,var(--fade) 0%,var(--scrim) 70%);pointer-events:none}
+.nav{position:absolute;left:12px;right:12px;bottom:28px;height:60px;display:flex;align-items:center;justify-content:space-between}
+.nav .segs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.navc{width:56px;height:56px;border-radius:28px;background:var(--glass);color:var(--tx);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh);flex:none}
+.segs{display:flex;padding:6px;border-radius:30px;background:var(--glass);box-shadow:var(--sh)}
+.seg{height:44px;padding:0 15px;border-radius:22px;font-size:14px;font-weight:600;color:var(--ui);display:flex;align-items:center}
+.seg.on{background:var(--co);color:var(--onco)}
+.fab{width:60px;height:60px;border-radius:30px;background:var(--ac);color:var(--on);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh);flex:none}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 52px 12px 160px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px;">
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 46px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Clean up</h1>
+        <p style="margin: 0; font-size: 14px; color: var(--mu);">Plain rules you can read and change. Nothing is guessed.</p>
+      </div>
+
+      <div style="padding: 18px; border-radius: 28px; background: var(--card); display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; align-items: baseline; justify-content: space-between;">
+          <span style="font-size: 34px; font-weight: 740; font-stretch: 112%; font-variant-numeric: tabular-nums;">41.6 GB <span style="font-size: 16px; font-weight: 600; color: var(--mu);">free</span></span>
+          <span style="font-size: 13px; color: var(--mu); font-variant-numeric: tabular-nums;">of 128 GB</span>
+        </div>
+        <div class="bar" role="img" aria-label="Images 38.4 GB, videos 21.8 GB, apps 16.6 GB, audio 5.1 GB, other 4.5 GB, free 41.6 GB"><span style="width: 30%; background: var(--k-imgf);"></span><span style="width: 17%; background: var(--k-vidf);"></span><span style="width: 13%; background: var(--k-apkf);"></span><span style="width: 4%; background: var(--k-audf);"></span><span style="width: 3.5%; background: var(--ol);"></span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px;">
+          <span class="lg"><i style="background: var(--k-imgf);"></i>Images 38.4</span>
+          <span class="lg"><i style="background: var(--k-vidf);"></i>Videos 21.8</span>
+          <span class="lg"><i style="background: var(--k-apkf);"></i>Apps 16.6</span>
+          <span class="lg"><i style="background: var(--k-audf);"></i>Audio 5.1</span>
+          <span class="lg"><i style="background: var(--ol);"></i>Other 4.5</span>
+          <span class="lg" style="color: var(--mu);">GB</span>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 8px;">
+        <h2 class="cap">You could free 14.7 GB</h2>
+        <button class="pill">Check again</button>
+      </div>
+      <div class="grp">
+        <a href="{{L}}Duplicates.dc.html" class="row">
+          <span class="txt"><span class="t1">Duplicates</span><span class="t2">Same contents, checked byte by byte. Keeps one of each.</span></span>
+          <span class="amt"><b>2.4 GB</b><small>186 files</small></span>
+        </a>
+        <button class="row">
+          <span class="txt"><span class="t1">Large files</span><span class="t2">Bigger than 500 MB</span></span>
+          <span class="amt"><b>9.8 GB</b><small>7 files</small></span>
+        </button>
+        <a href="{{L}}FolderDownload.dc.html" class="row">
+          <span class="txt"><span class="t1">Old downloads</span><span class="t2">In Download and not opened for 90 days</span></span>
+          <span class="amt"><b>1.6 GB</b><small>64 files</small></span>
+        </a>
+        <button class="row">
+          <span class="txt"><span class="t1">Installers you used</span><span class="t2">APKs for apps that are already installed</span></span>
+          <span class="amt"><b>412 MB</b><small>6 files</small></span>
+        </button>
+        <button class="row">
+          <span class="txt"><span class="t1">Old screenshots</span><span class="t2">Older than 60 days</span></span>
+          <span class="amt"><b>380 MB</b><small>412 files</small></span>
+        </button>
+        <button class="row">
+          <span class="txt"><span class="t1">Empty folders</span><span class="t2">Nothing inside, not even hidden files</span></span>
+          <span class="amt"><b>23</b><small>folders</small></span>
+        </button>
+        <a href="{{L}}Trash.dc.html" class="row">
+          <span class="txt"><span class="t1">Trash</span><span class="t2">Already deleted, waiting out 30 days</span></span>
+          <span class="amt"><b>2.1 GB</b><small>14 files</small></span>
+        </a>
+      </div>
+      <p style="margin: 0 8px; font-size: 13px; line-height: 1.4; color: var(--mu);">Everything you clear goes to Trash first. Change the limits in Settings.</p>
+    </div>
+  </div>
+
+  <div class="fade" aria-hidden="true"></div>
+
+  <nav class="nav" aria-label="Main views">
+    <a href="{{L}}SendToPC.dc.html" aria-label="Send to PC" class="navc"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="10" rx="2"></rect><path d="M3 19h18"></path></svg></a>
+    <div class="segs">
+      <a href="{{L}}Main.dc.html" class="seg">Home</a>
+      <a href="{{L}}Browse.dc.html" class="seg">Browse</a>
+      <a href="{{L}}Clean.dc.html" class="seg on" aria-current="page">Clean</a>
+    </div>
+    <a href="{{L}}Search.dc.html" aria-label="Search" class="fab"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : ''
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files vault, open</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.96);--sh:0 8px 24px rgba(0,0,0,.45);--k-img:#1f3a4f;--k-imgf:#a6d4ff;--k-vid:#4a2236;--k-vidf:#ffb3cf;--k-doc:#22355a;--k-docf:#b0c8ff;--k-pdf:#55261c;--k-pdff:#ffb59f;--k-txt:#2e3236;--k-txtf:#d0d6da}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.96);--sh:0 8px 24px rgba(60,40,30,.18);--k-img:#d9ecff;--k-imgf:#11466e;--k-vid:#ffd9e6;--k-vidf:#7a1f48;--k-doc:#dbe4ff;--k-docf:#1d3a7a;--k-pdf:#ffdcd2;--k-pdff:#8a2d16;--k-txt:#e8eaec;--k-txtf:#3d4347}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:44px;padding:0 18px;border-radius:22px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;flex:none;white-space:nowrap;box-sizing:border-box}
+.big{height:56px;padding:0 22px;border-radius:28px;font-size:16px;font-weight:650}
+.pill.ac{background:var(--ac);color:var(--on)}
+.chip{height:40px;padding:0 14px;border-radius:20px;background:var(--chip);font-size:13px;font-weight:600;color:var(--ui);white-space:nowrap;flex:none;display:inline-flex;align-items:center}
+.chip.on{background:var(--ac);color:var(--on)}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:64px;padding:10px 10px 10px 14px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:14px;width:100%}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.grp > :only-child{border-radius:22px}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:13px;line-height:1.35;color:var(--mu);font-variant-numeric:tabular-nums}
+.ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;font-size:11px;font-weight:750;letter-spacing:.4px}
+.k-img{background:var(--k-img);color:var(--k-imgf)}
+.k-vid{background:var(--k-vid);color:var(--k-vidf)}
+.k-doc{background:var(--k-doc);color:var(--k-docf)}
+.k-pdf{background:var(--k-pdf);color:var(--k-pdff)}
+.k-txt{background:var(--k-txt);color:var(--k-txtf)}
+.p7{background:radial-gradient(circle at 50% 50%,#c4452f 0 13%,#e9c46a 13.5% 20%,#f6efe2 20.5% 34%,transparent 34.5%),#5b4636}
+.p12{background:radial-gradient(circle at 30% 40%,#f48fb1 0 10%,transparent 11%),radial-gradient(circle at 65% 60%,#f06292 0 12%,transparent 13%),linear-gradient(180deg,#5c8a4e,#2f5a2a)}
+.out{height:40px;padding:0 14px;border-radius:20px;background:var(--co);color:var(--onco);font-size:13px;font-weight:650;display:inline-flex;align-items:center;flex:none}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <a href="{{L}}Main.dc.html" aria-label="Back to home" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+        <a href="{{L}}VaultLock.dc.html" class="pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8 10.5V7.5a4 4 0 018 0v3"></path></svg>Lock now</a>
+      </div>
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 46px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Vault</h1>
+        <p style="margin: 0; font-size: 14px; color: var(--mu); font-variant-numeric: tabular-nums;">{{summary}}</p>
+      </div>
+      <div role="radiogroup" aria-label="Show" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px;">
+        <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+          <button role="radio" aria-checked="{{f.on}}" class="chip {{f.cls}}" onClick="{{f.pick}}">{{f.n}}</button>
+        </sc-for>
+      </div>
+      <div class="grp">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+          <div class="row">
+            <span class="ic {{it.k}}">{{it.lbl}}</span>
+            <span class="txt"><span class="t1">{{it.n}}</span><span class="t2">{{it.meta}}</span></span>
+            <button class="out" onClick="{{it.takeOut}}" aria-label="Take {{it.n}} out of the vault">Take out</button>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding: 14px 16px; border-radius: 22px; background: var(--card); display: flex; gap: 14px; align-items: center;">
+        <span style="width: 44px; height: 44px; border-radius: 14px; background: #FFF6EE; display: flex; align-items: center; justify-content: center; flex: none;"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="12" height="15" rx="3.5" fill="#9FD0FF" transform="rotate(-14 11 12)"></rect><rect x="7" y="5" width="12" height="15" rx="3.5" fill="#FFB3CF" transform="rotate(4 13 12)"></rect><rect x="8" y="6" width="11" height="14" rx="3.5" fill="#FFFFFF" transform="rotate(12 13 13)"></rect></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 16px; font-weight: 600;">Shared with Gallery</span><span style="font-size: 13px; line-height: 1.4; color: var(--mu);">This is Gallery's Hidden too. Photos you hide there show here, and the other way round. One PIN, one fingerprint.</span></span>
+      </div>
+      <div class="grp">
+        <button class="row">
+          <span class="txt"><span class="t1">Export a locked backup</span><span class="t2">One .vault file, sealed with a password you choose. Copy it to the NAS or a PC.</span></span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--mu); flex: none;"><path d="M9 5l7 7-7 7"></path></svg>
+        </button>
+      </div>
+      <p style="margin: 0; padding: 14px 16px; border-radius: 22px; background: var(--co); color: var(--onco); font-size: 14px; line-height: 1.45;">The key lives in the phone's secure chip. Forget the PIN with no fingerprint set, or uninstall Files, and these files cannot be opened again. Keep a locked backup.</p>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(180deg, var(--fade) 0%, var(--scrim) 55%); pointer-events: none;"></div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex;">
+    <a href="{{L}}Browse.dc.html" class="pill big ac" style="flex: 1; box-shadow: var(--sh);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add files to the vault</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: 'All', out: {} }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const V = (id, n, t, k, lbl, size, mb, from) => ({ id, n, t, k, lbl, size, mb, from });
+    const all = [
+      V(1, 'Passport scan.pdf', 'Documents', 'k-pdf', 'PDF', '2.2 MB', 2.2, 'Documents › ID'),
+      V(2, 'KTP and KK.pdf', 'Documents', 'k-pdf', 'PDF', '1.4 MB', 1.4, 'Documents › ID'),
+      V(3, 'Bank PINs and codes.txt', 'Documents', 'k-txt', 'TXT', '2 KB', 0, 'Documents'),
+      V(4, 'Tenancy agreement 2026.docx', 'Documents', 'k-doc', 'DOC', '1.1 MB', 1.1, 'Documents'),
+      V(5, 'IMG_0912.jpg', 'Images', 'k-img p7', '', '3.6 MB', 3.6, 'DCIM › Camera'),
+      V(6, 'IMG_0913.jpg', 'Images', 'k-img p12', '', '3.1 MB', 3.1, 'DCIM › Camera'),
+      V(7, 'Medical results 2026.pdf', 'Documents', 'k-pdf', 'PDF', '640 KB', 0.6, 'Download'),
+      V(8, 'Birthday surprise.mp4', 'Videos', 'k-vid', 'VID', '1.3 GB', 1331, 'DCIM › Camera')
+    ];
+    const s = this.state;
+    const live = all.filter((x) => !s.out[x.id]);
+    const shown = live.filter((x) => s.f === 'All' || x.t === s.f);
+    const mb = live.reduce((a, x) => a + x.mb, 0);
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      summary: live.length + ' files · ' + (mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB') + ' · AES-256, on this phone only',
+      filters: ['All', 'Documents', 'Images', 'Videos'].map((n) => ({ n, on: s.f === n, cls: s.f === n ? 'on' : '', pick: () => this.setState({ f: n }) })),
+      items: shown.map((x) => ({ n: x.n, k: x.k, lbl: x.lbl, meta: x.size + ' · goes back to ' + x.from, takeOut: () => this.setState({ out: { ...s.out, [x.id]: true } }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

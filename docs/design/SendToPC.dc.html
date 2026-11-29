@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files, send to PC</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;family=Roboto+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.96);--sh:0 8px 24px rgba(0,0,0,.45)}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.96);--sh:0 8px 24px rgba(60,40,30,.18)}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.qr{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));width:132px;height:132px;padding:10px;background:#ffffff;border-radius:18px;flex:none}
+.qr i{display:block}
+.qr i.b{background:#111111}
+.digit{width:44px;height:56px;border-radius:16px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-family:'Roboto Mono',ui-monospace,monospace;font-size:26px;font-weight:500}
+.cap{margin:0;padding:0 8px;font-size:13px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--ac)}
+.big{height:56px;padding:0 22px;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:650;box-sizing:border-box}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <a href="{{L}}Main.dc.html" aria-label="Back to home" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 46px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px;">Send to PC</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 1.4; color: var(--mu);">Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.</p>
+      </div>
+
+      <sc-if value="{{on}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="padding: 18px; border-radius: 28px; background: var(--card); display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; gap: 16px; align-items: center;">
+              <div class="qr" role="img" aria-label="QR code for the address">
+                <sc-for list="{{qr}}" as="q" hint-placeholder-count="441"><i class="{{q}}"></i></sc-for>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+                <span style="font-size: 13px; color: var(--mu);">On the PC, open</span>
+                <span style="font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 17px; font-weight: 500; word-break: break-all; color: var(--ac);">https://192.168.1.42:8443</span>
+                <span style="font-size: 13px; color: var(--mu);">or scan this from a laptop camera</span>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-size: 14px; font-weight: 600;">Then type this code there</span>
+              <div aria-label="Code 4 8 1 7" role="img" style="display: flex; gap: 8px;"><span class="digit">4</span><span class="digit">8</span><span class="digit">1</span><span class="digit">7</span></div>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: var(--bg);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px; color: var(--ac);"><rect x="5" y="10.5" width="14" height="10" rx="3"></rect><path d="M8 10.5V7.5a4 4 0 018 0v3"></path></svg>
+              <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                <span style="font-size: 13px; line-height: 1.45;">Encrypted. The browser warns once because this phone made its own certificate. Go ahead only if the browser shows this fingerprint:</span>
+                <span style="font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500; color: var(--ac); word-break: break-all;">7C:41:9E:2B … 5F:A0:D2</span>
+              </span>
+            </div>
+          </div>
+
+          <h2 class="cap">Connected</h2>
+          <div style="padding: 14px 16px; border-radius: 22px; background: var(--co); color: var(--onco); display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none;"><rect x="5" y="5" width="14" height="10" rx="2"></rect><path d="M3 19h18"></path></svg>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 16px; font-weight: 650;">DESKTOP-7QK2</span><span style="font-size: 13px;">A browser on Windows · since 14:02</span></span>
+              <button style="height: 40px; padding: 0 14px; border-radius: 20px; background: var(--bg); color: var(--tx); font-size: 13px; font-weight: 650;">Disconnect</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <span style="font-size: 13px; font-variant-numeric: tabular-nums;">Receiving 2 files · Q4 review.pptx · 61%</span>
+              <span style="height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden;"><span style="display: block; width: 61%; height: 100%; background: var(--ac); border-radius: 3px;"></span></span>
+            </div>
+          </div>
+          <p style="margin: 0 8px; font-size: 13px; line-height: 1.45; color: var(--mu);">Files from the PC land in Download › From PC. Stops when you leave this screen, or after 10 minutes with nothing sent.</p>
+        </div>
+      </sc-if>
+      <sc-if value="{{off}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 22px; border-radius: 28px; background: var(--card); display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-size: 17px; font-weight: 650;">Off</span>
+          <span style="font-size: 14px; line-height: 1.45; color: var(--mu);">Start it, then open the address it shows in any browser on a computer on this Wi-Fi. The PC needs nothing installed.</span>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(180deg, var(--fade) 0%, var(--scrim) 55%); pointer-events: none;"></div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex;">
+    <button class="big" style="{{btnStyle}}" onClick="{{flip}}">{{btnLabel}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { on: true }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const N = 21;
+    const finder = (r, c) => {
+      const inBox = (r0, c0) => r >= r0 && r < r0 + 7 && c >= c0 && c < c0 + 7;
+      const boxes = [[0, 0], [0, 14], [14, 0]];
+      for (const [r0, c0] of boxes) {
+        if (inBox(r0, c0)) {
+          const y = r - r0, x = c - c0;
+          return (y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4)) ? 1 : 0;
+        }
+        if (r >= r0 - 1 && r <= r0 + 7 && c >= c0 - 1 && c <= c0 + 7) return 0;
+      }
+      return -1;
+    };
+    const qr = [];
+    let seed = 1817;
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const f = finder(r, c);
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        const v = f >= 0 ? f : (r === 6 || c === 6) ? ((r + c) % 2 === 0 ? 1 : 0) : (seed >> 16) % 2;
+        qr.push(v ? 'b' : '');
+      }
+    }
+    const on = this.state.on;
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      qr, on, off: !on,
+      flip: () => this.setState({ on: !on }),
+      btnLabel: on ? 'Stop sharing' : 'Start',
+      btnStyle: on ? { flex: 1, background: 'var(--chip)', color: 'var(--tx)' } : { flex: 1, background: 'var(--ac)', color: 'var(--on)', boxShadow: 'var(--sh)' }
+    };
+  }
+}
+</script>
+</body>
+</html>

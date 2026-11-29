@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files, selecting</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--fade:rgba(16,19,20,0);--scrim:rgba(16,19,20,.94);--glass:rgba(36,40,43,.96);--sh:0 8px 24px rgba(0,0,0,.45);--k-img:#1f3a4f;--k-imgf:#a6d4ff;--k-vid:#4a2236;--k-vidf:#ffb3cf;--k-aud:#3a2d52;--k-audf:#d6c2ff;--k-pdf:#55261c;--k-pdff:#ffb59f;--k-xls:#1f4128;--k-xlsf:#a6dcae;--k-zip:#4a3a12;--k-zipf:#ffd46b;--k-apk:#2c4220;--k-apkf:#bfe39a}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--fade:rgba(251,248,246,0);--scrim:rgba(251,248,246,.94);--glass:rgba(236,230,226,.98);--sh:0 8px 24px rgba(60,40,30,.18);--k-img:#d9ecff;--k-imgf:#11466e;--k-vid:#ffd9e6;--k-vidf:#7a1f48;--k-aud:#ebdfff;--k-audf:#4b2f7d;--k-pdf:#ffdcd2;--k-pdff:#8a2d16;--k-xls:#d4f0d9;--k-xlsf:#1d5a2b;--k-zip:#ffefc2;--k-zipf:#6b4c00;--k-apk:#dff2c9;--k-apkf:#36561a}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--fade:rgba(17,19,24,0);--scrim:rgba(17,19,24,.94);--glass:rgba(40,42,47,.96)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--fade:rgba(249,249,255,0);--scrim:rgba(249,249,255,.94);--glass:rgba(232,232,240,.98)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--fade:rgba(16,20,15,0);--scrim:rgba(16,20,15,.94);--glass:rgba(38,43,37,.96)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--fade:rgba(247,251,241,0);--scrim:rgba(247,251,241,.94);--glass:rgba(232,236,227,.98)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:44px;padding:0 18px;border-radius:22px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;flex:none;white-space:nowrap;box-sizing:border-box}
+.grp{display:flex;flex-direction:column;gap:2px}
+.row{min-height:64px;padding:10px 14px;box-sizing:border-box;background:var(--card);border-radius:6px;display:flex;align-items:center;gap:14px;width:100%}
+.row.sel{background:var(--co);color:var(--onco)}
+.row.sel .t2{color:var(--onco)}
+.grp > :first-child{border-radius:22px 22px 6px 6px}
+.grp > :last-child{border-radius:6px 6px 22px 22px}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:13px;line-height:1.35;color:var(--mu);font-variant-numeric:tabular-nums}
+.ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;font-size:11px;font-weight:750;letter-spacing:.4px}
+.k-fold{background:var(--chip);color:var(--tx)}
+.k-img{background:var(--k-img);color:var(--k-imgf)}
+.k-vid{background:var(--k-vid);color:var(--k-vidf)}
+.k-aud{background:var(--k-aud);color:var(--k-audf)}
+.k-pdf{background:var(--k-pdf);color:var(--k-pdff)}
+.k-xls{background:var(--k-xls);color:var(--k-xlsf)}
+.k-zip{background:var(--k-zip);color:var(--k-zipf)}
+.k-apk{background:var(--k-apk);color:var(--k-apkf)}
+.cb{width:26px;height:26px;border-radius:13px;border:2px solid var(--ol);box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center}
+.cb.on{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(180deg,var(--fade) 0%,var(--scrim) 60%);pointer-events:none}
+.act{flex:1;min-width:0;height:64px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600}
+.act.warn{color:var(--ac)}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;">
+    <div style="padding: 48px 12px 190px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <a href="{{L}}FolderDownload.dc.html" aria-label="Stop selecting" class="circ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+        <span style="flex: 1;"></span>
+        <button class="pill" onClick="{{toggleAll}}">{{allLabel}}</button>
+      </div>
+      <div style="padding: 0 8px; display: flex; flex-direction: column; gap: 6px;">
+        <h1 style="margin: 0; font-size: 40px; line-height: 1; font-weight: 720; font-stretch: 118%; letter-spacing: -1px; font-variant-numeric: tabular-nums;">{{countTitle}}</h1>
+        <p style="margin: 0; font-size: 14px; color: var(--mu); font-variant-numeric: tabular-nums;">{{sizeLine}}</p>
+      </div>
+      <div class="grp">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="9">
+          <button class="row {{it.cls}}" role="checkbox" aria-checked="{{it.on}}" onClick="{{it.flip}}">
+            <span class="ic {{it.k}}">{{it.lbl}}</span>
+            <span class="txt"><span class="t1">{{it.n}}</span><span class="t2">{{it.meta}}</span></span>
+            <span class="cb {{it.cbCls}}"><sc-if value="{{it.on}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if></span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div class="fade" aria-hidden="true"></div>
+
+  <div role="toolbar" aria-label="Actions for selected files" style="position: absolute; left: 12px; right: 12px; bottom: 28px; padding: 6px; border-radius: 32px; background: var(--glass); box-shadow: var(--sh); display: flex; gap: 2px;">
+    <a href="{{L}}MoveTo.dc.html" class="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"></rect><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"></path></svg>Copy</a>
+    <a href="{{L}}MoveTo.dc.html" class="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8.5a2 2 0 01-2 2h-13a2 2 0 01-2-2z"></path><path d="M9.5 13h6M13 10.5l2.5 2.5-2.5 2.5"></path></svg>Move</a>
+    <button class="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"></circle><circle cx="17" cy="6" r="2.5"></circle><circle cx="17" cy="18" r="2.5"></circle><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"></path></svg>Share</button>
+    <a href="{{L}}Compress.dc.html" class="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M12 4v2.5M12 8.5v2M12 12.5v1.5"></path><rect x="10.3" y="14.5" width="3.4" height="3" rx="1"></rect></svg>Zip</a>
+    <a href="{{L}}Trash.dc.html" class="act warn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"></path></svg>Trash</a>
+    <a href="{{L}}Details.dc.html" class="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="12" cy="18.5" r="1.9"></circle></svg>More</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: { 1: true, 2: true, 7: true } }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const list = [
+      { n: 'Telegram', k: 'k-fold', lbl: 'DIR', meta: '486 items · 2 days ago', mb: 1800 },
+      { n: 'Bali trip photos.zip', k: 'k-zip', lbl: 'ZIP', meta: '1.2 GB · Yesterday', mb: 1229 },
+      { n: 'Boarding pass CGK–DPS.pdf', k: 'k-pdf', lbl: 'PDF', meta: '412 KB · Today', mb: 0.4 },
+      { n: 'Bengawan Solo.mp3', k: 'k-aud', lbl: 'MP3', meta: '6.1 MB · 6 days ago', mb: 6.1 },
+      { n: 'Budget 2027.xlsx', k: 'k-xls', lbl: 'XLS', meta: '86 KB · 3 days ago', mb: 0.1 },
+      { n: 'IMG_1774.jpg', k: 'k-img', lbl: 'JPG', meta: '3.4 MB · 21 Nov', mb: 3.4 },
+      { n: 'Invoice NOV-2026.pdf', k: 'k-pdf', lbl: 'PDF', meta: '220 KB · 20 Nov', mb: 0.2 },
+      { n: 'Screen recording 1124.mp4', k: 'k-vid', lbl: 'VID', meta: '84 MB · 16 Nov', mb: 84 },
+      { n: 'signal-7.21.apk', k: 'k-apk', lbl: 'APK', meta: '108 MB · 22 Nov', mb: 108 }
+    ];
+    const sel = this.state.sel;
+    const count = list.filter((x, i) => sel[i]).length;
+    const mb = list.reduce((a, x, i) => a + (sel[i] ? x.mb : 0), 0);
+    const all = count === list.length;
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      items: list.map((x, i) => ({ ...x, on: !!sel[i], cls: sel[i] ? 'sel' : '', cbCls: sel[i] ? 'on' : '', flip: () => this.setState({ sel: { ...sel, [i]: !sel[i] } }) })),
+      countTitle: count === 0 ? 'Tap to select' : count + ' selected',
+      sizeLine: count === 0 ? 'Download · 212 items' : (mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb.toFixed(1) + ' MB') + ' in Download',
+      allLabel: all ? 'Select none' : 'Select all',
+      toggleAll: () => { const s = {}; if (!all) list.forEach((x, i) => { s[i] = true; }); this.setState({ sel: s }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

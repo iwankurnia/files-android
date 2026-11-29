@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files text viewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;family=Roboto+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.dark{--bg:#101314;--card:#1a1d1f;--chip:#24282b;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--glass:rgba(36,40,43,.94);--sh:0 8px 24px rgba(0,0,0,.45);--ln:#6f777c;--hd:#ffb68a}
+.light{--bg:#FBF8F6;--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--glass:rgba(236,230,226,.96);--sh:0 8px 24px rgba(60,40,30,.18);--ln:#8a8285;--hd:#9A4F24}
+.dark.blue{--bg:#111318;--card:#1D2024;--chip:#282A2F;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF;--hd:#A8C7FA;--glass:rgba(40,42,47,.94)}
+.light.blue{--bg:#F9F9FF;--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E;--hd:#415F91;--glass:rgba(232,232,240,.96)}
+.dark.green{--bg:#10140F;--card:#1C201B;--chip:#262B25;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF;--hd:#A5D395;--glass:rgba(38,43,37,.94)}
+.light.green{--bg:#F7FBF1;--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204;--hd:#3B6939;--glass:rgba(232,236,227,.96)}
+.app{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.circ{width:44px;height:44px;border-radius:22px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{height:44px;padding:0 18px;border-radius:22px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:650;flex:none;white-space:nowrap}
+.pill.ac{background:var(--ac);color:var(--on)}
+.code{font-family:'Roboto Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.75}
+.ln{display:flex;gap:12px}
+.ln i{font-style:normal;width:22px;flex:none;text-align:right;color:var(--ln);font-variant-numeric:tabular-nums}
+.ln span{flex:1;min-width:0}
+.wrap .ln span{white-space:pre-wrap;word-break:break-word}
+.nowrap .ln span{white-space:pre}
+.ln.h span{color:var(--hd);font-weight:600}
+.ln.cur{background:var(--co);color:var(--onco);border-radius:8px;margin:0 -8px;padding:0 8px}
+.ln.cur i{color:var(--onco)}
+.chip{height:40px;padding:0 14px;border-radius:20px;background:var(--chip);font-size:13px;font-weight:600;color:var(--ui);white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--co);color:var(--onco)}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div style="position: absolute; left: 12px; right: 12px; top: 48px; display: flex; align-items: center; gap: 8px; z-index: 1;">
+    <a href="{{L}}Browse.dc.html" aria-label="Close" class="circ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 0 6px;">
+      <span style="font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">router-notes.txt</span>
+      <span style="font-size: 12px; color: var(--mu);">{{status}}</span>
+    </div>
+    <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}"><button class="circ" aria-label="Undo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 010 12h-3"></path></svg></button></sc-if>
+    <button class="pill {{editCls}}" onClick="{{flipEdit}}">{{editLabel}}</button>
+  </div>
+
+  <div style="position: absolute; inset: 0; overflow: auto; scrollbar-width: none; padding: 112px 20px 150px; box-sizing: border-box;">
+    <div class="code {{wrapCls}}" role="document" aria-label="File contents">
+      <sc-for list="{{lines}}" as="l" hint-placeholder-count="16">
+        <div class="ln {{l.cls}}"><i>{{l.no}}</i><span>{{l.t}}</span></div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 28px; display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 30px; background: var(--glass); box-shadow: var(--sh);">
+    <button class="chip" style="flex: 1; justify-content: flex-start;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Find in file</button>
+    <button class="chip {{wrapChip}}" role="switch" aria-checked="{{wrap}}" onClick="{{flipWrap}}">Wrap lines</button>
+    <span class="chip" style="background: transparent;">UTF-8</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { edit: false, wrap: true }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const text = [
+      '# Home network',
+      'Router admin page: 192.168.1.1',
+      'Wi-Fi: HomeNet-5G (password is in the Vault)',
+      'NAS: 192.168.1.10, share "media", user iwan',
+      'Raspberry Pi: pi.local, SSH on port 22',
+      '',
+      '## ISP',
+      'Support line: [ISP PHONE]',
+      'ISP says the invoice number is on the back of the modem.',
+      'Speed test 28 Nov: 96 down / 48 up',
+      '',
+      '## To do',
+      '- give the NAS a fixed address in the router',
+      '- update the Pi before the long weekend',
+      '- check the UPS battery date',
+      '- send the old router to the recycling point at the mall'
+    ];
+    const s = this.state;
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      L: lt ? 'Light' : '',
+      lines: text.map((t, i) => ({ no: i + 1, t: t || ' ', cls: (t.startsWith('#') ? 'h ' : '') + (s.edit && i === 12 ? 'cur' : '') })),
+      editing: s.edit,
+      editLabel: s.edit ? 'Save' : 'Edit',
+      editCls: s.edit ? 'ac' : '',
+      flipEdit: () => this.setState({ edit: !s.edit }),
+      status: s.edit ? 'Editing · not saved yet' : 'Documents · 3 KB · 16 lines',
+      wrap: s.wrap, wrapCls: s.wrap ? 'wrap' : 'nowrap', wrapChip: s.wrap ? 'on' : '',
+      flipWrap: () => this.setState({ wrap: !s.wrap })
+    };
+  }
+}
+</script>
+</body>
+</html>

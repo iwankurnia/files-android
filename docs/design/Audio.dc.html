@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files audio player</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.dark{--card:#26292c;--chip:#2e3235;--tx:#eef0f1;--mu:#a9b0b5;--ui:#c9cfd3;--ol:#8a9297;--ac:#ffb68a;--on:#3a1d0b;--co:#5a3420;--onco:#ffdcc6;--dim:rgba(0,0,0,.62);--sheet:#1d2022;--aud:#3a2d52;--audf:#d6c2ff}
+.light{--card:#F3EEEB;--chip:#ECE6E2;--tx:#1C1B1C;--mu:#5F5A5C;--ui:#4D484A;--ol:#7A7375;--ac:#9A4F24;--on:#FFFFFF;--co:#FFDBC9;--onco:#331200;--dim:rgba(30,20,15,.42);--sheet:#FFFFFF;--aud:#ebdfff;--audf:#4b2f7d}
+.dark.blue{--sheet:#1f2227;--card:#282b30;--ac:#A8C7FA;--on:#062E6F;--co:#284777;--onco:#D6E3FF}
+.light.blue{--card:#F0F0F7;--chip:#E8E8F0;--ac:#415F91;--on:#FFFFFF;--co:#D6E3FF;--onco:#001B3E}
+.dark.green{--sheet:#1e221d;--card:#272c26;--ac:#A5D395;--on:#11380D;--co:#275021;--onco:#C1F0AF}
+.light.green{--card:#EFF3E9;--chip:#E8ECE3;--ac:#3B6939;--on:#FFFFFF;--co:#BCF0B4;--onco:#002204}
+.app{width:390px;height:844px;position:relative;overflow:hidden;color:var(--tx);font-family:'Roboto Flex',Roboto,system-ui,sans-serif}
+.cookie{clip-path:polygon(100.0% 50.0%,98.7% 54.3%,95.6% 58.0%,92.2% 61.3%,90.0% 64.6%,89.6% 68.5%,90.1% 73.1%,90.1% 78.1%,88.3% 82.1%,84.6% 84.6%,79.8% 85.5%,75.1% 85.8%,71.3% 86.9%,68.5% 89.6%,65.8% 93.5%,62.7% 97.2%,58.7% 99.2%,54.3% 98.7%,50.0% 96.3%,46.2% 93.5%,42.6% 91.9%,38.7% 92.2%,34.2% 93.5%,29.3% 94.3%,25.0% 93.3%,21.9% 90.1%,20.2% 85.5%,19.1% 80.9%,17.4% 77.4%,14.2% 75.1%,9.9% 73.1%,5.7% 70.7%,3.0% 67.1%,2.8% 62.7%,4.4% 58.0%,6.5% 53.8%,7.4% 50.0%,6.5% 46.2%,4.4% 42.0%,2.8% 37.3%,3.0% 32.9%,5.7% 29.3%,9.9% 26.9%,14.2% 24.9%,17.4% 22.6%,19.1% 19.1%,20.2% 14.5%,21.9% 9.9%,25.0% 6.7%,29.3% 5.7%,34.2% 6.5%,38.7% 7.8%,42.6% 8.1%,46.2% 6.5%,50.0% 3.7%,54.3% 1.3%,58.7% 0.8%,62.7% 2.8%,65.8% 6.5%,68.5% 10.4%,71.3% 13.1%,75.1% 14.2%,79.8% 14.5%,84.6% 15.4%,88.3% 17.9%,90.1% 21.9%,90.1% 26.9%,89.6% 31.5%,90.0% 35.4%,92.2% 38.7%,95.6% 42.0%,98.7% 45.7%)}
+.ctl{width:64px;height:64px;border-radius:32px;background:var(--card);display:flex;align-items:center;justify-content:center}
+.chip{height:40px;padding:0 14px;border-radius:20px;background:var(--card);font-size:13px;font-weight:600;color:var(--ui);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--co);color:var(--onco)}
+</style>
+</helmet>
+<div class="app {{tc}}">
+  <div aria-hidden="true" style="position: absolute; inset: 0;">
+    <dc-import name="Browse" place="Download" theme="{{themeName}}" scheme="{{schemeName}}" hint-size="390px,844px"></dc-import>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--dim);"></div>
+
+  <section role="dialog" aria-modal="true" aria-label="Audio player" style="position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 10px 20px 22px; border-radius: 34px; background: var(--sheet); display: flex; flex-direction: column; align-items: center; gap: 18px;">
+    <span aria-hidden="true" style="width: 36px; height: 4px; border-radius: 2px; background: var(--ol); opacity: .6;"></span>
+    <span class="cookie" aria-hidden="true" style="width: 190px; height: 190px; background: var(--aud); color: var(--audf); display: flex; align-items: center; justify-content: center;"><svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"></path><circle cx="6.5" cy="18" r="2.5"></circle><circle cx="16.5" cy="16" r="2.5"></circle></svg></span>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700; font-stretch: 108%;">Bengawan Solo</h2>
+      <span style="font-size: 14px; color: var(--mu);">Bengawan Solo.mp3 · Download · 6.1 MB</span>
+    </div>
+    <div style="width: 100%; display: flex; flex-direction: column; gap: 6px;">
+      <label for="seek" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);">Position</label>
+      <input id="seek" type="range" min="0" max="221" value="{{pos}}" onChange="{{seek}}" style="width: 100%; accent-color: var(--ac); height: 28px; margin: 0;">
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums;"><span>{{posLabel}}</span><span>3:41</span></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 18px;">
+      <button class="ctl" aria-label="Back 10 seconds" onClick="{{back10}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9A8 8 0 1112 20"></path><path d="M4 4v5h5"></path></svg></button>
+      <button aria-label="{{playLabel}}" onClick="{{flip}}" style="width: 84px; height: 84px; border-radius: 42px; background: var(--ac); color: var(--on); display: flex; align-items: center; justify-content: center;">
+        <sc-if value="{{playing}}" hint-placeholder-val="{{ true }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"></rect><rect x="14" y="5" width="4" height="14" rx="1.5"></rect></svg></sc-if>
+        <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.9l10-6.5a1 1 0 000-1.7l-10-6.5A1 1 0 008 5.5z"></path></svg></sc-if>
+      </button>
+      <button class="ctl" aria-label="Forward 10 seconds" onClick="{{fwd10}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 9A8 8 0 1012 20"></path><path d="M20 4v5h-5"></path></svg></button>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button class="chip {{folderCls}}" role="switch" aria-checked="{{folder}}" onClick="{{flipFolder}}">Play the rest of Download</button>
+      <button class="chip" onClick="{{nextSpeed}}">{{speed}}</button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"scheme":{"editor":"enum","options":["Apricot","Blue","Green"],"default":"Apricot"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { pos: 82, playing: true, folder: false, speed: 1 }; }
+  renderVals() {
+    const lt = this.props.theme === 'Light';
+    const s = this.state;
+    const mmss = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    const speeds = [1, 1.25, 1.5, 0.75];
+    return {
+      tc: (lt ? 'light ' : 'dark ') + String(this.props.scheme || 'Apricot').toLowerCase(),
+      themeName: lt ? 'Light' : 'Dark',
+      schemeName: this.props.scheme || 'Apricot',
+      pos: s.pos, posLabel: mmss(s.pos),
+      seek: (e) => this.setState({ pos: Number(e.target.value) }),
+      back10: () => this.setState({ pos: Math.max(0, s.pos - 10) }),
+      fwd10: () => this.setState({ pos: Math.min(221, s.pos + 10) }),
+      playing: s.playing, paused: !s.playing, playLabel: s.playing ? 'Pause' : 'Play',
+      flip: () => this.setState({ playing: !s.playing }),
+      folder: s.folder, folderCls: s.folder ? 'on' : '', flipFolder: () => this.setState({ folder: !s.folder }),
+      speed: s.speed + '×',
+      nextSpeed: () => this.setState({ speed: speeds[(speeds.indexOf(s.speed) + 1) % speeds.length] })
+    };
+  }
+}
+</script>
+</body>
+</html>
