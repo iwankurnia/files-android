@@ -2,6 +2,7 @@ package com.iwankurnia.files.feature.network.source.webdav
 
 import okhttp3.Authenticator
 import okhttp3.Credentials
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -57,8 +58,11 @@ object DigestAuth {
 /**
  * Basic and Digest sign-in for one WebDAV location. The first 401 picks the scheme; after that
  * every request carries the header up front, so streamed uploads never need a second try.
+ *
+ * Credentials go only to [origin]'s scheme, host and port: a redirect to another server, or from
+ * HTTPS to plain HTTP, gets no answer to its 401.
  */
-class DavAuth(private val user: String, private val password: String) {
+class DavAuth(private val user: String, private val password: String, private val origin: HttpUrl) {
     private sealed interface Scheme {
         data object Basic : Scheme
         data class Digest(val params: Map<String, String>) : Scheme
@@ -70,15 +74,21 @@ class DavAuth(private val user: String, private val password: String) {
 
     private val hasCredentials get() = user.isNotEmpty() || password.isNotEmpty()
 
+    /** True when [url] is on the location's own scheme, host and port. */
+    fun sameOrigin(url: HttpUrl): Boolean =
+        url.scheme == origin.scheme && url.host.equals(origin.host, ignoreCase = true) && url.port == origin.port
+
     val interceptor = Interceptor { chain ->
         var req = chain.request()
-        if (req.header("Authorization") == null) header(req)?.let { req = req.newBuilder().header("Authorization", it).build() }
+        if (req.header("Authorization") == null && sameOrigin(req.url)) {
+            header(req)?.let { req = req.newBuilder().header("Authorization", it).build() }
+        }
         chain.proceed(req)
     }
 
     val authenticator = object : Authenticator {
         override fun authenticate(route: Route?, response: Response): Request? {
-            if (!hasCredentials) return null
+            if (!hasCredentials || !sameOrigin(response.request.url)) return null
             val challenges = response.challenges()
             val digest = challenges.firstOrNull { it.scheme.equals("Digest", true) }
             val basic = challenges.firstOrNull { it.scheme.equals("Basic", true) }

@@ -12,9 +12,15 @@ object NetPaths {
         return if (segs.isEmpty()) "/" else segs.joinToString("/", prefix = "/")
     }
 
-    /** "/a/b" → ["a", "b"]. Ignores empty and "." segments; ".." is kept for callers to refuse. */
+    /**
+     * "/a/b" → ["a", "b"]. Ignores empty and "." segments; ".." is kept for callers to refuse. Only "/"
+     * separates: on SFTP and WebDAV a backslash is an ordinary character in a name.
+     */
     fun segments(path: String?): List<String> =
-        (path ?: "").replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
+        (path ?: "").split('/').filter { it.isNotEmpty() && it != "." }
+
+    /** Segments of an SMB path: a backslash separates too, since SMB names can't contain one. */
+    fun smbSegments(path: String?): List<String> = segments((path ?: "").replace('\\', '/'))
 
     fun child(parent: String, name: String): String {
         val p = normalise(parent)
@@ -32,7 +38,7 @@ object NetPaths {
      * The SMB path inside the share for a FileSource path: "/Photos/2024" → "Photos\2024", the
      * share's top → "".
      */
-    fun toSmb(path: String): String = segments(path).joinToString("\\")
+    fun toSmb(path: String): String = smbSegments(path).joinToString("\\")
 
     /**
      * Splits what was typed in the Share field: "media" → ("media", "/"), "media/Movies/HD" →

@@ -65,6 +65,18 @@ class NetworkDataTest {
         assertEquals("", NetPaths.name("/"))
     }
 
+    @Test fun aBackslashIsPartOfANameExceptOnSmb() {
+        // SFTP and WebDAV: "a\b" is one item in /d, never the item b inside a folder a.
+        assertEquals(listOf("d", "a\\b"), NetPaths.segments("/d/a\\b"))
+        assertEquals("/d/a\\b", NetPaths.normalise("/d/a\\b"))
+        assertEquals("/d", NetPaths.parent("/d/a\\b"))
+        assertEquals("a\\b", NetPaths.name("/d/a\\b"))
+        assertEquals("/d/a\\b", NetPaths.child("/d", "a\\b"))
+        // SMB names can't hold one, so there it still separates.
+        assertEquals("d\\a\\b", NetPaths.toSmb("/d/a\\b"))
+        assertEquals(listOf("d", "a", "b"), NetPaths.smbSegments("/d/a\\b"))
+    }
+
     @Test fun percentCodingRoundTrips() {
         assertEquals("a b%c", NetPaths.percentDecode("a%20b%25c"))
         assertEquals("café+tea", NetPaths.percentDecode("caf%C3%A9+tea"))

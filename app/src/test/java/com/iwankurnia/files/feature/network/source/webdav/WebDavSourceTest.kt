@@ -1,8 +1,13 @@
 package com.iwankurnia.files.feature.network.source.webdav
 
+import com.iwankurnia.files.feature.network.data.AesGcmSecretCipher
 import com.iwankurnia.files.feature.network.data.LocationKind
+import com.iwankurnia.files.feature.network.data.LocationStore
 import com.iwankurnia.files.feature.network.data.NetPaths
 import com.iwankurnia.files.feature.network.data.SavedLocation
+import com.iwankurnia.files.feature.network.source.LocationTester
+import com.iwankurnia.files.feature.network.source.NetworkSources
+import com.iwankurnia.files.feature.network.source.TestOutcome
 import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
 import fi.iki.elonen.NanoHTTPD.Method
@@ -17,7 +22,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.kxml2.io.KXmlParser
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -28,6 +35,7 @@ import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import javax.crypto.KeyGenerator
 import kotlin.random.Random
 
 /** WebDavSource against a small in-memory WebDAV server (Basic sign-in, chunked PUT, ranges). */
@@ -37,6 +45,9 @@ class WebDavSourceTest {
         val dirs: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add("/dav") }
         val unauthenticated = AtomicInteger(0)
         val goodAuth = "Basic " + Base64.getEncoder().encodeToString("iwan:pw".toByteArray())
+
+        /** DELETE and MOVE answer 207 Multi-Status and change nothing, like a server that failed inside a folder. */
+        @Volatile var partialFailures = false
 
         override fun serve(s: IHTTPSession): Response {
             if (s.headers["authorization"] != goodAuth) {
@@ -48,6 +59,13 @@ class WebDavSourceTest {
                 }
             }
             val path = NetPaths.normalise(s.uri)
+            if (partialFailures && (s.method == Method.DELETE || s.method == Method.MOVE)) {
+                return newFixedLengthResponse(
+                    Response.Status.MULTI_STATUS, "application/xml; charset=utf-8",
+                    "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>${s.uri}/locked.txt</d:href>" +
+                        "<d:status>HTTP/1.1 423 Locked</d:status></d:response></d:multistatus>",
+                )
+            }
             return when (s.method) {
                 Method.PROPFIND -> {
                     drain(s)
@@ -160,6 +178,8 @@ class WebDavSourceTest {
         }
     }
 
+    @get:Rule val tmp = TemporaryFolder()
+
     private lateinit var dav: FakeDav
     private lateinit var http: OkHttpClient
     private var port = 0
@@ -248,6 +268,32 @@ class WebDavSourceTest {
             fail("should be refused")
         } catch (e: IOException) {
             assertEquals("The user name or password was refused.", e.message)
+        }
+    }
+
+    @Test fun multiStatusDeleteAndMoveAreFailures() = runBlocking {
+        val src = source()
+        dav.partialFailures = true
+        suspend fun refused(what: String, attempt: suspend () -> Unit) {
+            try {
+                attempt()
+                fail("$what must not count 207 as done")
+            } catch (e: IOException) {
+                assertTrue(e.message, e.message!!.contains("did only part of it"))
+            }
+        }
+        refused("delete") { src.delete("/My Photos") }
+        refused("rename") { src.rename("/My Photos", "Pictures") }
+        refused("move") { src.moveWithin("/My Photos", "/Pictures") }
+        assertTrue("/dav/My Photos" in dav.dirs)
+    }
+
+    @Test fun testingAnAddressTheUrlBuilderRefusesFailsInsteadOfCrashing() = runBlocking {
+        val store = LocationStore(tmp.newFile("locations.json"), AesGcmSecretCipher { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() })
+        val tester = LocationTester(NetworkSources(store, http) { KXmlParser() })
+        for (host in listOf("nas.local:", "user@nas", "nas#2", "fe80::1%wlan0")) {
+            val out = tester.test(SavedLocation("w", LocationKind.WEBDAV, "Office share", host, 443))
+            assertTrue("$host: $out", out is TestOutcome.Failed && out.message.contains("isn't an address Files can use"))
         }
     }
 

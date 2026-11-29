@@ -121,7 +121,8 @@ object NetErrors {
     }
 
     fun http(code: Int, loc: SavedLocation): String = when (code) {
-        401 -> "The user name or password was refused."
+        207 -> "${loc.name} did only part of it: some items inside the folder were refused. Check the folder, then try again."
+        401 ->"The user name or password was refused."
         403 -> "${loc.name} said no: you don't have permission for that."
         404, 410 -> "That file or folder isn't on ${loc.name} any more."
         405, 412 -> "Something with that name is already there."

@@ -17,8 +17,76 @@ import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.Socket
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Runs NanoHTTPD's connections on at most [maxConnections] threads, at most [maxPerAddress] of them
+ * for one address. A connection over either limit is closed at once instead of waiting, and the
+ * accept loop never dies, even when the phone can't make another thread.
+ *
+ * The server must call [remember] from `createClientHandler` so each connection's address is known.
+ */
+internal class BoundedRunner(private val maxConnections: Int, private val maxPerAddress: Int) : NanoHTTPD.AsyncRunner {
+    private val addresses = ConcurrentHashMap<NanoHTTPD.ClientHandler, String>()
+    private val running = HashMap<NanoHTTPD.ClientHandler, String>()
+    private val threadNumber = AtomicInteger(0)
+    private val pool = ThreadPoolExecutor(maxConnections, maxConnections, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { r ->
+        Thread(r, "send-to-pc-${threadNumber.incrementAndGet()}").apply { isDaemon = true }
+    }.apply { allowCoreThreadTimeOut(true) }
+
+    /** Connections being served now. */
+    val active: Int get() = synchronized(running) { running.size }
+
+    fun remember(handler: NanoHTTPD.ClientHandler, address: String?) {
+        addresses[handler] = address.orEmpty()
+    }
+
+    override fun exec(handler: NanoHTTPD.ClientHandler) {
+        val address = addresses.remove(handler).orEmpty()
+        val admitted = synchronized(running) {
+            if (running.size >= maxConnections || running.values.count { it == address } >= maxPerAddress) {
+                false
+            } else {
+                running[handler] = address
+                true
+            }
+        }
+        if (!admitted) {
+            runCatching { handler.close() }
+            return
+        }
+        try {
+            pool.execute(handler)
+        } catch (e: RejectedExecutionException) {
+            refuse(handler)
+        } catch (e: OutOfMemoryError) {
+            // No thread could be made: drop this connection, keep the server and the app alive.
+            refuse(handler)
+        }
+    }
+
+    private fun refuse(handler: NanoHTTPD.ClientHandler) {
+        synchronized(running) { running.remove(handler) }
+        runCatching { handler.close() }
+    }
+
+    override fun closed(handler: NanoHTTPD.ClientHandler) {
+        synchronized(running) { running.remove(handler) }
+    }
+
+    override fun closeAll() {
+        val all = synchronized(running) { running.keys.toList() }
+        all.forEach { runCatching { it.close() } }
+    }
+}
 
 /** What the server tells the phone side (the service and the screen). */
 interface SendToPcEvents {
@@ -50,6 +118,16 @@ class SendToPcServer(
     private val guard = PathGuard(root)
     private val expectedHost = "$hostAddress:$port"
     private val reserved = HashSet<String>()
+    private val runner = BoundedRunner(MAX_CONNECTIONS, MAX_PER_ADDRESS)
+
+    init {
+        // NanoHTTPD's own runner starts a thread for every connection with no limit, so anyone on the
+        // Wi-Fi could open thousands and take the app down with them.
+        setAsyncRunner(runner)
+    }
+
+    override fun createClientHandler(finalAccept: Socket, inputStream: InputStream): NanoHTTPD.ClientHandler =
+        super.createClientHandler(finalAccept, inputStream).also { runner.remember(it, finalAccept.inetAddress?.hostAddress) }
 
     override fun serve(session: IHTTPSession): Response {
         events.onActivity()
@@ -327,6 +405,10 @@ class SendToPcServer(
 
     companion object {
         const val PART = ".fromPC"
+
+        /** Connections served at once, and from one address: a few browsers' worth. */
+        const val MAX_CONNECTIONS = 24
+        const val MAX_PER_ADDRESS = 12
 
         /** attachment; filename="plain"; filename*=UTF-8''encoded */
         fun contentDisposition(name: String): String {

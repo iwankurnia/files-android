@@ -29,13 +29,14 @@ interface NetSource : FileSource, java.io.Closeable {
 
 /**
  * One reused connection per location (SMB session, SSH session): made on first use, dropped after
- * [IDLE_MS] without use (unless a stream is still open), and made again once when it turns out to be
+ * [IDLE_MS] without use (unless a stream is open or an operation is running), and made again once when it turns out to be
  * dead. Every failure leaves as a plain-language [java.io.IOException] (see [NetErrors]).
  */
 abstract class PooledSource<C : Any>(final override val location: SavedLocation) : NetSource {
     private var conn: C? = null
     @Volatile private var lastUsed = 0L
     private val openStreams = AtomicInteger(0)
+    private val inFlight = AtomicInteger(0)
     @Volatile private var retired = false
 
     override val label: String get() = location.name
@@ -78,8 +79,22 @@ abstract class PooledSource<C : Any>(final override val location: SavedLocation)
         conn = null
     }
 
-    /** Runs [block] on the connection; if an older connection turns out dead, reconnects once and retries. */
+    /**
+     * Runs [block] on the connection; if an older connection turns out dead, reconnects once and retries.
+     * While it runs the connection counts as in use, so the idle sweep never closes it mid-operation (a
+     * long recursive delete, say).
+     */
     protected fun <T> io(block: (C) -> T): T {
+        inFlight.incrementAndGet()
+        try {
+            return ioOnce(block)
+        } finally {
+            inFlight.decrementAndGet()
+            touch()
+        }
+    }
+
+    private fun <T> ioOnce(block: (C) -> T): T {
         val (c, fresh) = connection()
         try {
             return block(c)
@@ -181,7 +196,7 @@ abstract class PooledSource<C : Any>(final override val location: SavedLocation)
 
     @Synchronized
     override fun closeIfIdle(now: Long) {
-        if (conn == null || openStreams.get() > 0) return
+        if (conn == null || openStreams.get() > 0 || inFlight.get() > 0) return
         val limit = if (retired) RETIRED_MS else IDLE_MS
         if (now - lastUsed > limit) drop()
     }

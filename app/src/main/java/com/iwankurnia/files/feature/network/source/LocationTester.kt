@@ -2,6 +2,7 @@ package com.iwankurnia.files.feature.network.source
 
 import com.iwankurnia.files.core.ui.itemsLabel
 import com.iwankurnia.files.feature.network.data.LocationKind
+import com.iwankurnia.files.feature.network.data.NetPaths
 import com.iwankurnia.files.feature.network.data.SavedLocation
 import com.iwankurnia.files.feature.network.source.webdav.CertPins
 import com.iwankurnia.files.feature.network.source.webdav.CertProbe
@@ -14,18 +15,23 @@ import javax.net.ssl.SSLPeerUnverifiedException
 /** What the Test button found. */
 sealed interface TestOutcome {
     /**
-     * Connected. [hostKey] is the SFTP server's key ("SHA256:…"), [keyChanged] when it differs from
-     * the one saved before; [startPath] fills an empty SFTP "Start in folder" with the home folder.
+     * Connected. [hostKey] is the SFTP server's key ("SHA256:…"); [startPath] fills an empty SFTP
+     * "Start in folder" with the home folder.
      */
     data class Ok(
         val message: String,
         val hostKey: String? = null,
-        val keyChanged: Boolean = false,
         val startPath: String? = null,
     ) : TestOutcome
 
     /** HTTPS with a certificate the phone doesn't trust: offer to pin [sha256] (hex). */
     data class UntrustedCertificate(val sha256: String, val subject: String) : TestOutcome
+
+    /**
+     * SFTP: the server showed [presented] instead of the [saved] key. The test stopped right after the
+     * key exchange, so no password or key went to it; trusting [presented] is the person's call.
+     */
+    data class HostKeyChanged(val saved: String, val presented: String) : TestOutcome
 
     data class Failed(val message: String) : TestOutcome
 }
@@ -41,59 +47,60 @@ class LocationTester(private val sources: NetworkSources) {
     }
 
     private suspend fun testSimple(loc: SavedLocation, where: String, prefix: String = "Connected."): TestOutcome {
-        val source = sources.detached(loc)
+        var source: NetSource? = null
         return try {
-            val n = source.list(loc.rootPath).size
+            val s = sources.detached(loc).also { source = it }
+            val n = s.list(loc.rootPath).size
             TestOutcome.Ok("$prefix ${itemsLabel(n).replaceFirstChar { it.uppercase() }} $where.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             TestOutcome.Failed(NetErrors.describe(e, loc))
         } finally {
-            runCatching { source.close() }
+            source?.let { runCatching { it.close() } }
         }
     }
 
     private suspend fun testSftp(loc: SavedLocation): TestOutcome {
-        // Always shows the key the server presents now; Save pins it.
-        val probe = loc.copy(hostKeyFingerprint = "")
-        val source = sources.detached(probe) as SftpSource
+        // With a key saved for this server, it must show that key before anything is sent to it: a
+        // different one stops the test after the key exchange. With none saved, the key it shows now
+        // is pinned on Save.
+        var source: SftpSource? = null
         return try {
+            val s = (sources.detached(loc) as SftpSource).also { source = it }
             var start = loc.path.trim()
             // Empty = home; "~/x" and "x" are inside home. Saved as the absolute path.
             val resolved = if (!start.startsWith("/")) {
-                val home = source.homeFolder().trimEnd('/')
-                start = when {
-                    start.isEmpty() -> home.ifEmpty { "/" }
-                    start.startsWith("~") -> home + "/" + start.removePrefix("~").trimStart('/')
-                    else -> "$home/$start"
-                }.let { com.iwankurnia.files.feature.network.data.NetPaths.normalise(it) }
+                start = startIn(s.homeFolder(), start)
                 start
-            } else null
-            val n = source.list(start).size
-            val key = source.presentedHostKey
-            val changed = key != null && loc.hostKeyFingerprint.isNotBlank() && !HostKeyDecision.same(loc.hostKeyFingerprint, key)
+            } else {
+                null
+            }
+            val n = s.list(start).size
             TestOutcome.Ok(
                 "Connected. ${itemsLabel(n).replaceFirstChar { it.uppercase() }} in $start.",
-                hostKey = key,
-                keyChanged = changed,
+                hostKey = s.presentedHostKey,
                 startPath = resolved,
             )
         } catch (e: CancellationException) {
             throw e
+        } catch (e: HostKeyChangedException) {
+            TestOutcome.HostKeyChanged(loc.hostKeyFingerprint, e.presented)
         } catch (e: Exception) {
             TestOutcome.Failed(NetErrors.describe(e, loc))
         } finally {
-            runCatching { source.close() }
+            source?.let { runCatching { it.close() } }
         }
     }
 
     private suspend fun testWebDav(loc: SavedLocation): TestOutcome {
         val where = "in ${loc.path.trim().ifEmpty { "/" }}"
         val prefix = if (loc.https) "Connected over HTTPS." else "Connected."
-        val source = sources.detached(loc)
+        var source: NetSource? = null
         return try {
-            val n = source.list("/").size
+            // Inside the try: an address the URL builder refuses fails the test instead of the app.
+            val s = sources.detached(loc).also { source = it }
+            val n = s.list("/").size
             val checked = if (loc.https) (if (loc.pinnedCertSha256.isBlank()) " Certificate checked." else " Certificate matches the one you trusted.") else ""
             TestOutcome.Ok("$prefix ${itemsLabel(n).replaceFirstChar { it.uppercase() }} $where.$checked")
         } catch (e: CancellationException) {
@@ -109,7 +116,25 @@ class LocationTester(private val sources: NetworkSources) {
             }
             TestOutcome.Failed(NetErrors.describe(e, loc))
         } finally {
-            runCatching { source.close() }
+            source?.let { runCatching { it.close() } }
+        }
+    }
+
+    companion object {
+        /**
+         * The absolute SFTP folder for a typed start folder that isn't a full path: empty or "~" is
+         * [home]; "~/x" and "x" are inside it.
+         */
+        fun startIn(home: String, typed: String): String {
+            val h = home.trimEnd('/')
+            val t = typed.trim()
+            return NetPaths.normalise(
+                when {
+                    t.isEmpty() || t == "~" -> h.ifEmpty { "/" }
+                    t.startsWith("~/") -> h + "/" + t.removePrefix("~/")
+                    else -> "$h/$t"
+                },
+            )
         }
     }
 }

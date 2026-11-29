@@ -49,14 +49,20 @@ class LanDiscovery(context: Context) {
 
     private val listeners = mutableListOf<NsdManager.DiscoveryListener>()
     private val queue = ArrayDeque<Pair<String, NsdServiceInfo>>()
-    private var resolving = false
+
+    /** The resolve in flight, or null. A late answer from any other listener is ignored. */
+    private var resolving: NsdManager.ResolveListener? = null
     private var lock: WifiManager.MulticastLock? = null
+    private val scanEnd = Runnable { stop() }
+    private val resolveTimeout = Runnable { giveUpResolve() }
 
     @Synchronized
     fun start() {
         stopDiscovery()
         _found.value = emptyList()
         queue.clear()
+        // A resolve from the last scan that never answered must not hold this one up.
+        abandonResolve()
         lock = runCatching {
             wifi?.createMulticastLock("files-discovery")?.apply {
                 setReferenceCounted(false)
@@ -74,13 +80,13 @@ class LanDiscovery(context: Context) {
             }
         }
         _scanning.value = listeners.isNotEmpty()
-        main.removeCallbacksAndMessages(null)
-        main.postDelayed({ stop() }, SCAN_MS)
+        main.removeCallbacks(scanEnd)
+        main.postDelayed(scanEnd, SCAN_MS)
     }
 
     @Synchronized
     fun stop() {
-        main.removeCallbacksAndMessages(null)
+        main.removeCallbacks(scanEnd)
         stopDiscovery()
     }
 
@@ -106,33 +112,56 @@ class LanDiscovery(context: Context) {
     @Synchronized
     private fun enqueue(type: String, info: NsdServiceInfo) {
         queue.addLast(type to info)
-        if (!resolving) resolveNext()
+        if (resolving == null) resolveNext()
     }
 
     @Synchronized
     private fun resolveNext() {
-        val next = queue.removeFirstOrNull()
-        if (next == null) {
-            resolving = false
-            return
-        }
-        resolving = true
-        val (type, info) = next
-        @Suppress("DEPRECATION")
-        try {
-            nsd?.resolveService(info, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {
-                    resolveNext()
-                }
+        main.removeCallbacks(resolveTimeout)
+        resolving = null
+        val manager = nsd ?: return
+        while (true) {
+            val (type, info) = queue.removeFirstOrNull() ?: return
+            val listener = object : NsdManager.ResolveListener {
+                override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) = finished(this)
 
                 override fun onServiceResolved(resolved: NsdServiceInfo) {
                     add(type, resolved)
-                    resolveNext()
+                    finished(this)
                 }
-            }) ?: run { resolving = false }
-        } catch (_: Exception) {
-            resolving = false
+            }
+            resolving = listener
+            try {
+                @Suppress("DEPRECATION")
+                manager.resolveService(info, listener)
+                main.postDelayed(resolveTimeout, RESOLVE_MS)
+                return
+            } catch (_: Exception) {
+                // Refused at once: try the next one.
+                resolving = null
+            }
         }
+    }
+
+    /** One resolve answered; a late answer from an abandoned one changes nothing. */
+    @Synchronized
+    private fun finished(listener: NsdManager.ResolveListener) {
+        if (resolving === listener) resolveNext()
+    }
+
+    /** A resolve that never answers (the service went away) would hold up every one after it. */
+    @Synchronized
+    private fun giveUpResolve() {
+        if (resolving == null) return
+        abandonResolve()
+        resolveNext()
+    }
+
+    private fun abandonResolve() {
+        main.removeCallbacks(resolveTimeout)
+        val l = resolving ?: return
+        resolving = null
+        if (Build.VERSION.SDK_INT >= 34) runCatching { nsd?.stopServiceResolution(l) }
     }
 
     private fun add(type: String, info: NsdServiceInfo) {
@@ -154,6 +183,7 @@ class LanDiscovery(context: Context) {
 
     companion object {
         const val SCAN_MS = 10_000L
+        private const val RESOLVE_MS = 5_000L
 
         /** Service type → kind and whether it is HTTPS. */
         val TYPES: Map<String, Pair<LocationKind, Boolean>> = linkedMapOf(

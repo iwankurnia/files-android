@@ -142,16 +142,21 @@ object PropfindParser {
     /**
      * The children of the folder at [requestPath] (decoded, e.g. "/dav/Photos") among a Depth 1
      * reply. The folder itself is dropped. When the server's hrefs don't start with the request path
-     * (a proxy that rewrites paths), everything but the first reply counts as a child.
+     * (a proxy that rewrites paths), everything but the first reply counts as a child. A "." or ".."
+     * entry is never a child: its URL would resolve to the folder or its parent, so a Delete on it
+     * would remove those.
      */
     fun children(requestPath: String, entries: List<DavEntry>): List<DavEntry> {
         val self = NetPaths.normalise(requestPath)
         val prefix = if (self == "/") "/" else "$self/"
         val direct = entries.filter { e ->
             val p = e.path
-            p != self && p.startsWith(prefix) && '/' !in p.removePrefix(prefix) && p.removePrefix(prefix).isNotEmpty()
+            p != self && p.startsWith(prefix) && '/' !in p.removePrefix(prefix) && isChildName(p.removePrefix(prefix))
         }
         if (direct.isNotEmpty() || entries.any { it.path == self }) return direct
-        return entries.drop(1).filter { it.name.isNotEmpty() }
+        val folder = entries.firstOrNull()?.path
+        return entries.drop(1).filter { isChildName(it.name) && it.path != folder }
     }
+
+    private fun isChildName(name: String) = name.isNotEmpty() && name != "." && name != ".."
 }

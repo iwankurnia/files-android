@@ -11,12 +11,44 @@ import androidx.lifecycle.viewModelScope
 import com.iwankurnia.files.feature.network.data.LocationKind
 import com.iwankurnia.files.feature.network.data.NetPaths
 import com.iwankurnia.files.feature.network.data.SavedLocation
+import com.iwankurnia.files.feature.network.source.NetErrors
 import com.iwankurnia.files.feature.network.source.TestOutcome
+import com.iwankurnia.files.feature.network.source.webdav.WebDavSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+
+/**
+ * One job at a time whose result is applied only while nothing has replaced or cancelled it: the
+ * form's Test. Call it from one thread (the main one), like the form's state.
+ */
+internal class LatestOnly(private val scope: CoroutineScope) {
+    private var job: Job? = null
+    private var generation = 0L
+
+    val running: Boolean get() = job?.isActive == true
+
+    /** Cancels any job in flight, then runs [work] and hands its result to [onResult] if still current. */
+    fun <T> launch(work: suspend () -> T, onResult: (T) -> Unit) {
+        cancel()
+        val mine = generation
+        job = scope.launch {
+            val result = work()
+            if (mine == generation) onResult(result)
+        }
+    }
+
+    /** Drops the job in flight; its result, if it still arrives, is ignored. */
+    fun cancel() {
+        generation++
+        job?.cancel()
+        job = null
+    }
+}
 
 /** The Add / Edit location form. Fields are Compose state so typing stays in step with the text fields. */
 class AddLocationViewModel(
@@ -53,8 +85,10 @@ class AddLocationViewModel(
     var loading by mutableStateOf(editId != null); private set
 
     private var editing: SavedLocation? = null
+
+    /** The SFTP key the last test saw, or the one the person chose to trust: pinned on Save. */
     private var testedHostKey: String = ""
-    private var testJob: Job? = null
+    private val tests = LatestOnly(viewModelScope)
 
     val isEdit: Boolean get() = editId != null
     val title: String get() = if (isEdit) "Edit ${editing?.name ?: name}".trim() else "Add a location"
@@ -103,6 +137,9 @@ class AddLocationViewModel(
     }
 
     private fun changed(field: Field? = null) {
+        // A test still running was for the old fields: its result (and host key) must not land on these.
+        tests.cancel()
+        testing = false
         outcome = null
         testedHostKey = ""
         if (field != null && errors.containsKey(field)) errors = errors - field
@@ -200,8 +237,7 @@ class AddLocationViewModel(
             if (pp != null) p = pp
         }
 
-        if (h.isEmpty()) e[Field.HOST] = "Type the address of the computer or server."
-        else if (h.any { it.isWhitespace() } || '/' in h || '\\' in h) e[Field.HOST] = "An address has no spaces or slashes, like 192.168.1.10 or nas.local."
+        hostProblem(k, h, secure)?.let { e[Field.HOST] = it }
         if (p == null || p !in 1..65535) e[Field.PORT] = "Use a port from 1 to 65535."
 
         val (shareName, shareStart) = NetPaths.splitShare(share)
@@ -250,17 +286,29 @@ class AddLocationViewModel(
 
     fun test() {
         val loc = build() ?: return
-        testJob?.cancel()
+        runTest(loc)
+    }
+
+    /** Tests [loc]; [then] runs after a test that connected, unless the form changed meanwhile. */
+    private fun runTest(loc: SavedLocation, then: (() -> Unit)? = null) {
         testing = true
         outcome = null
-        testJob = viewModelScope.launch {
-            val result = NetworkModule.tester.test(loc)
+        tests.launch({
+            try {
+                NetworkModule.tester.test(loc)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TestOutcome.Failed(NetErrors.describe(e, loc))
+            }
+        }) { result ->
             if (result is TestOutcome.Ok) {
                 testedHostKey = result.hostKey.orEmpty()
                 result.startPath?.let { if (kind == LocationKind.SFTP) path = it }
             }
             outcome = result
             testing = false
+            if (result is TestOutcome.Ok) then?.invoke()
         }
     }
 
@@ -270,8 +318,24 @@ class AddLocationViewModel(
         test()
     }
 
+    /** "Trust new key" after the SFTP server's key changed: pins it for this location and tests again with it. */
+    fun trustHostKey(fingerprint: String) {
+        testedHostKey = fingerprint
+        test()
+    }
+
     fun save() {
         val loc = build() ?: return
+        // An SFTP start folder that isn't a full path (empty, "~/x", "x") is looked up on the server
+        // first, as Test does: saved as typed, browsing would start at the server's top folder.
+        if (loc.kind == LocationKind.SFTP && !loc.path.trim().startsWith("/")) {
+            runTest(loc) { build()?.let(::store) }
+            return
+        }
+        store(loc)
+    }
+
+    private fun store(loc: SavedLocation) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -310,6 +374,17 @@ class AddLocationViewModel(
 
         fun looksLikePrivateKey(text: String): Boolean =
             text.contains("PRIVATE KEY-----") || text.startsWith("PuTTY-User-Key-File")
+
+        /** What is wrong with [host] as the address of a [kind] location, or null when it can be used. */
+        fun hostProblem(kind: LocationKind, host: String, https: Boolean): String? = when {
+            host.isEmpty() -> "Type the address of the computer or server."
+            host.any { it.isWhitespace() } || '/' in host || '\\' in host -> "An address has no spaces or slashes, like 192.168.1.10 or nas.local."
+            // WebDAV builds a URL from it, and the URL builder refuses "nas.local:", "user@nas", "nas#2" or "fe80::1%wlan0".
+            kind == LocationKind.WEBDAV && runCatching {
+                WebDavSource.baseUrlOf(SavedLocation("", kind, "", host, kind.defaultPort(https), https = https))
+            }.isFailure -> "\"$host\" isn't an address Files can use. Type a name like nas.local or an IP like 192.168.1.10."
+            else -> null
+        }
 
         /** "192.168.1.10:8080" → ("192.168.1.10", 8080); "[fe80::1]:22" → ("fe80::1", 22); plain names stay. */
         fun splitHostPort(s: String): Pair<String, Int?> {

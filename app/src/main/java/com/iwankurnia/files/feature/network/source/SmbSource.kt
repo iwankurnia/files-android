@@ -125,7 +125,7 @@ class SmbSource(location: SavedLocation) : PooledSource<SmbSource.Conn>(location
 
     override suspend fun mkdirs(path: String) = call { c ->
         var cur = ""
-        for (seg in NetPaths.segments(path)) {
+        for (seg in NetPaths.smbSegments(path)) {
             cur = if (cur.isEmpty()) seg else "$cur\\$seg"
             if (!c.share.folderExists(cur)) {
                 try {
@@ -138,9 +138,50 @@ class SmbSource(location: SavedLocation) : PooledSource<SmbSource.Conn>(location
     }
 
     override suspend fun delete(path: String) = call { c ->
-        val e = statOn(c, path) ?: return@call
-        if (NetPaths.toSmb(path).isEmpty()) throw NetException("The top of a share can't be deleted.")
-        if (e.isDir) c.share.rmdir(NetPaths.toSmb(path), true) else c.share.rm(NetPaths.toSmb(path))
+        val p = NetPaths.toSmb(path)
+        if (p.isEmpty()) throw NetException("The top of a share can't be deleted.")
+        val attributes = ownAttributes(c, p) ?: return@call
+        deleteTree(c, p, attributes)
+    }
+
+    /** The item's own attributes, without following a junction or link; null when it isn't there. */
+    private fun ownAttributes(c: Conn, p: String): Long? = try {
+        c.share.open(
+            p,
+            EnumSet.of(AccessMask.FILE_READ_ATTRIBUTES),
+            null,
+            SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN,
+            EnumSet.of(SMB2CreateOptions.FILE_OPEN_REPARSE_POINT),
+        ).use { it.fileInformation.basicInformation.fileAttributes }
+    } catch (e: SMBApiException) {
+        if (e.status in NetErrors.SMB_NOT_FOUND || e.status == NtStatus.STATUS_NOT_A_DIRECTORY) null else throw e
+    }
+
+    /**
+     * Deletes a folder's contents, then the folder. A junction or link (a reparse point) is removed
+     * itself and never entered: smbj's own recursive rmdir would empty the folder it points at.
+     */
+    private fun deleteTree(c: Conn, p: String, attributes: Long) {
+        val isDir = (attributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
+        val isLink = (attributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value) != 0L
+        if (isDir && !isLink) {
+            for (child in c.share.list(p)) {
+                if (child.fileName == "." || child.fileName == "..") continue
+                deleteTree(c, "$p\\${child.fileName}", child.fileAttributes)
+            }
+        }
+        c.share.open(
+            p,
+            EnumSet.of(AccessMask.DELETE),
+            null,
+            SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN,
+            EnumSet.of(
+                SMB2CreateOptions.FILE_OPEN_REPARSE_POINT,
+                if (isDir) SMB2CreateOptions.FILE_DIRECTORY_FILE else SMB2CreateOptions.FILE_NON_DIRECTORY_FILE,
+            ),
+        ).use { it.deleteOnClose() }
     }
 
     override suspend fun rename(path: String, newName: String): String = call { c ->

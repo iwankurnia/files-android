@@ -1,6 +1,7 @@
 package com.iwankurnia.files.feature.network.sendtopc
 
 import android.Manifest
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
@@ -70,10 +73,20 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Ties sharing to the screen: cleared when the screen leaves for good, so a rotation, a dark-mode,
+ * language or font-size change (which recreate the activity) doesn't stop a transfer.
+ */
+class SendToPcScreenModel(private val app: Application) : ViewModel() {
+    override fun onCleared() = SendToPcService.stop(app)
+}
+
 /** Send to PC (SendToPC.dc.html). Sharing runs while this screen is open and stops when it leaves. */
 @Composable
 fun SendToPcScreen(nav: NavController) {
     val context = LocalContext.current
+    val app = context.applicationContext as Application
+    viewModel { SendToPcScreenModel(app) }
     val s by SendToPc.state.collectAsStateWithLifecycle()
     val startNow = { SendToPcService.start(context) }
     val access = rememberLocalNetworkAccess { startNow() }
@@ -92,11 +105,6 @@ fun SendToPcScreen(nav: NavController) {
         }
     }
 
-    // Leaving the screen stops sharing.
-    DisposableEffect(Unit) {
-        onDispose { SendToPcService.stop(context.applicationContext) }
-    }
-
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -108,7 +116,7 @@ fun SendToPcScreen(nav: NavController) {
                 .padding(bottom = BottomBarPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BackButton({ nav.popBackStack() })
+            BackButton(dropUnlessResumed { nav.popBackStack() })
             ScreenTitle("Send to PC", "Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.")
 
             when (s.phase) {
