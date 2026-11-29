@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.data.Volumes
@@ -103,10 +104,11 @@ fun BrowseScreen(nav: NavController, loc: String?) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val padding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = bottom + BottomBarPadding + 20.dp)
 
+    val back = dropUnlessResumed { nav.popBackStack() }
     val header: @Composable () -> Unit = {
         BrowseHeader(
             s,
-            onBack = { nav.popBackStack() },
+            onBack = back,
             onToggleView = { vm.setGrid(!s.grid) },
             onSelect = { select(null) },
             onCrumb = jump,

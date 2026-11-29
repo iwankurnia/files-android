@@ -27,19 +27,25 @@ enum class SortKey(val label: String, private val ascWord: String, private val d
     fun word(ascending: Boolean): String = if (ascending) ascWord else descWord
 }
 
-/** Case-insensitive name order that puts "IMG_2" before "IMG_10". */
+/**
+ * Case-insensitive name order that puts "IMG_2" before "IMG_10". Only '0'..'9' count as digits:
+ * other scripts' digits (full-width, Arabic-Indic…) compare as plain characters, which keeps the
+ * order consistent (mixing them in made cycles, and sorting could throw).
+ */
 object NaturalOrder : Comparator<String> {
+    private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
+
     override fun compare(a: String, b: String): Int {
         var i = 0
         var j = 0
         while (i < a.length && j < b.length) {
             val ca = a[i]
             val cb = b[j]
-            if (ca.isDigit() && cb.isDigit()) {
+            if (ca.isAsciiDigit() && cb.isAsciiDigit()) {
                 val si = i
                 val sj = j
-                while (i < a.length && a[i].isDigit()) i++
-                while (j < b.length && b[j].isDigit()) j++
+                while (i < a.length && a[i].isAsciiDigit()) i++
+                while (j < b.length && b[j].isAsciiDigit()) j++
                 val na = a.substring(si, i).trimStart('0')
                 val nb = b.substring(sj, j).trimStart('0')
                 if (na.length != nb.length) return na.length - nb.length

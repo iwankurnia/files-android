@@ -10,9 +10,12 @@ import com.iwankurnia.files.core.data.Volumes
 import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
 import com.iwankurnia.files.core.model.NetLoc
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
@@ -65,6 +69,14 @@ sealed interface TrashResult {
     data class Failed(val message: String) : TrashResult
 }
 
+/** What [FileOps.removeEmptyFolders] did. */
+data class FolderRemoval(
+    /** Folders that are gone now. */
+    val removed: List<Loc>,
+    /** Folders left alone: something is in them now (or they couldn't be removed). */
+    val notEmpty: List<Loc>,
+)
+
 /** A queued copy or move, waiting for or running in FileOpService. */
 internal data class OpJob(
     val id: Long,
@@ -99,6 +111,12 @@ object FileOps {
 
     /** Lives as long as the process: timed clean-up and the fallback runner when the service can't start. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Runs destructive work in [scope], so leaving the screen that asked for it can't stop it half
+     * way (a cancelled caller just stops waiting); the caller still gets the result or the error.
+     */
+    private suspend fun <T> detached(block: suspend CoroutineScope.() -> T): T = scope.async(block = block).await()
 
     /** Stops a copy or move. A queued one is dropped; a running one stops after the current chunk and removes its partial file. */
     fun cancel(id: Long) {
@@ -147,7 +165,13 @@ object FileOps {
         val newPath = if (caseOnly) {
             // Phone storage ignores case, so "a.txt" → "A.txt" goes through a temporary name.
             val temp = source.rename(loc.path, ".rename-${System.currentTimeMillis()}-$name")
-            source.rename(temp, name)
+            try {
+                source.rename(temp, name)
+            } catch (e: Exception) {
+                // Put it back under its old name rather than leave it hidden under the temporary one.
+                withContext(NonCancellable) { runCatching { source.rename(temp, loc.name) } }
+                throw e
+            }
         } else {
             source.rename(loc.path, name)
         }
@@ -181,19 +205,19 @@ object FileOps {
      * and callers then confirm a permanent delete with ConfirmDeleteDialog and [deleteForever].
      * [canTrash] answers the same question up front.
      */
-    suspend fun trash(context: Context, locs: List<Loc>): TrashResult = withContext(Dispatchers.IO) {
-        if (locs.isEmpty()) return@withContext TrashResult.Done
-        if (locs.any { it !is LocalLoc }) return@withContext TrashResult.Failed("Network files can't go to Trash.")
+    suspend fun trash(context: Context, locs: List<Loc>): TrashResult = detached {
+        if (locs.isEmpty()) return@detached TrashResult.Done
+        if (locs.any { it !is LocalLoc }) return@detached TrashResult.Failed("Network files can't go to Trash.")
         if (!SettingsStore.get(context).useTrash) {
-            return@withContext TrashResult.Failed("Trash is off in Settings, so these would be deleted for good.")
+            return@detached TrashResult.Failed("Trash is off in Settings, so these would be deleted for good.")
         }
         val files = locs.map { File(it.path) }.filter { it.exists() }
         if (files.isEmpty()) {
             notifyChanged()
-            return@withContext TrashResult.Done
+            return@detached TrashResult.Done
         }
         if (files.any { it.isDirectory }) {
-            return@withContext TrashResult.Failed("Folders can't go to Android's Trash, so they would be deleted for good.")
+            return@detached TrashResult.Failed("Folders can't go to Android's Trash, so they would be deleted for good.")
         }
         val uris = MediaTrash.urisFor(context, files.map { it.absolutePath })
         val notIndexed = uris.filterValues { it == null }.keys
@@ -204,7 +228,7 @@ object FileOps {
             } else {
                 "$first and ${notIndexed.size - 1} more can't go to Trash, so they would be deleted for good."
             }
-            return@withContext TrashResult.Failed(message)
+            return@detached TrashResult.Failed(message)
         }
         val all = uris.values.filterNotNull()
         val refused = MediaTrash.setTrashed(context, all, trashed = true)
@@ -212,13 +236,16 @@ object FileOps {
         if (refused.isEmpty()) TrashResult.Done else TrashResult.NeedsConfirmation(MediaTrash.trashRequest(context, refused, trashed = true))
     }
 
-    suspend fun deleteForever(context: Context, locs: List<Loc>): Unit = withContext(Dispatchers.IO) {
+    /** Deletes [locs] for good (folders with everything in them). Keeps going when the screen that asked is left. */
+    suspend fun deleteForever(context: Context, locs: List<Loc>): Unit = detached {
         val problems = mutableListOf<String>()
         val scanned = mutableListOf<String>()
         for (loc in locs) {
             try {
                 Sources.of(loc).delete(loc.path)
                 if (loc is LocalLoc) scanned += loc.path
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 problems += CopyEngine.friendlyReason(e)
             }
@@ -229,6 +256,28 @@ object FileOps {
             val n = problems.size
             throw IOException(if (n == locs.size) "Couldn't delete ${if (n == 1) "it" else "them"}: ${problems.first()}" else "Couldn't delete $n of ${locs.size} items: ${problems.first()}")
         }
+    }
+
+    /**
+     * Removes empty folders for good (Android's Trash takes no folders, so callers confirm first).
+     * Phone folders only; anything else is left alone.
+     *
+     * Each folder is checked again (nothing in it but plain empty folders), then removed deepest
+     * first with a plain delete that refuses a folder with anything in it. So a file a sync app or
+     * the camera writes meanwhile is never destroyed: its folder is reported in
+     * [FolderRemoval.notEmpty] and kept. Keeps going when the screen that asked is left.
+     */
+    suspend fun removeEmptyFolders(context: Context, folders: List<Loc>): FolderRemoval = detached {
+        val removed = mutableListOf<Loc>()
+        val kept = mutableListOf<Loc>()
+        for (loc in folders.sortedByDescending { l -> l.path.count { it == '/' } }) {
+            if (loc is LocalLoc && EmptyTrees.remove(File(loc.path))) removed += loc else kept += loc
+        }
+        if (removed.isNotEmpty()) {
+            MediaTrash.scan(context, removed.map { it.path })
+            notifyChanged()
+        }
+        FolderRemoval(removed, kept)
     }
 
     /**
@@ -346,4 +395,39 @@ object FileOps {
             if (p.isEmpty() || (place != null && p == place.rootPath.trimEnd('/'))) place?.name ?: "Network" else loc.name
         }
     }
+}
+
+/**
+ * Removes a folder that holds nothing but plain empty folders, without ever deleting anything
+ * else: no recursive delete, only one empty folder at a time, deepest first. Hidden entries and
+ * links count as something, as in Clean up's "Empty folders".
+ */
+internal object EmptyTrees {
+    /** True when [dir] is gone afterwards (or was already). False, and nothing else touched, when it holds anything. */
+    fun remove(dir: File): Boolean {
+        if (!dir.exists() && !isLink(dir)) return true
+        if (!isEmptyTree(dir)) return false
+        return removeDeepestFirst(dir)
+    }
+
+    /** Nothing inside but plain folders that are empty trees themselves. */
+    fun isEmptyTree(dir: File): Boolean {
+        if (!dir.isDirectory || isLink(dir)) return false
+        val kids = dir.listFiles() ?: return false
+        return kids.all { isPlainFolder(it) && isEmptyTree(it) }
+    }
+
+    /**
+     * Removes the plain folders inside [dir], then [dir], deepest first, each with a plain
+     * File.delete(), which refuses a folder that isn't empty: anything that arrived since the
+     * check (a file, a hidden folder) stays, and so do the folders above it. True when [dir] is gone.
+     */
+    internal fun removeDeepestFirst(dir: File): Boolean {
+        dir.listFiles()?.forEach { if (isPlainFolder(it)) removeDeepestFirst(it) }
+        return dir.delete() || !dir.exists()
+    }
+
+    private fun isPlainFolder(f: File): Boolean = !f.name.startsWith(".") && !isLink(f) && f.isDirectory
+
+    private fun isLink(f: File): Boolean = runCatching { Files.isSymbolicLink(f.toPath()) }.getOrDefault(true)
 }

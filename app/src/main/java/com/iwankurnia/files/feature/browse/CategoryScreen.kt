@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.model.encode
@@ -45,9 +46,11 @@ import com.iwankurnia.files.core.ui.ListRow
 import com.iwankurnia.files.core.ui.MainNavBar
 import com.iwankurnia.files.core.ui.MainTab
 import com.iwankurnia.files.core.ui.ScreenTitle
+import com.iwankurnia.files.core.ui.goTab
 import com.iwankurnia.files.feature.browse.data.Category
 import com.iwankurnia.files.feature.browse.data.DocFilter
 import com.iwankurnia.files.nav.DetailsRoute
+import com.iwankurnia.files.nav.HomeRoute
 import com.iwankurnia.files.nav.Opener
 
 /**
@@ -73,7 +76,7 @@ fun CategoryScreen(nav: NavController, kind: String) {
         ) {
             item(key = "header") {
                 Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { BackButton({ nav.popBackStack() }) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { BackButton(dropUnlessResumed { nav.popBackStack() }) }
                     ScreenTitle(s.title, s.countLine.ifEmpty { null })
                     if (vm.category == Category.DOCUMENTS) {
                         Row(
@@ -119,6 +122,13 @@ fun CategoryScreen(nav: NavController, kind: String) {
         }
 
         BottomScrim(Modifier.align(Alignment.BottomCenter))
-        MainNavBar(nav, MainTab.HOME, Modifier.align(Alignment.BottomCenter))
+        // Home is the tab Category belongs to, so tapping it goes back to Home itself.
+        MainNavBar(
+            nav, MainTab.HOME, Modifier.align(Alignment.BottomCenter),
+            onReselect = dropUnlessResumed {
+                val popped = runCatching { nav.popBackStack<HomeRoute>(inclusive = false) }.getOrDefault(false)
+                if (!popped) goTab(nav, MainTab.HOME)
+            },
+        )
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -85,6 +86,7 @@ import com.iwankurnia.files.nav.CompressRoute
 import com.iwankurnia.files.nav.DetailsRoute
 import com.iwankurnia.files.nav.MoveToRoute
 import com.iwankurnia.files.nav.Opener
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -121,17 +123,26 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
     fun trash() {
         scope.launch {
             val items = vm.selectedInOrder()
-            if (!FileOps.canTrash(context, items)) {
-                val why = when {
-                    items.any { it !is LocalLoc } -> "Network files can't go to Trash."
-                    vm.entries.any { it.loc in vm.selected && it.isDir } -> "Folders can't go to Android's Trash."
-                    else -> null
+            val result = try {
+                if (!FileOps.canTrash(context, items)) {
+                    val why = when {
+                        items.any { it !is LocalLoc } -> "Network files can't go to Trash."
+                        vm.entries.any { it.loc in vm.selected && it.isDir } -> "Folders can't go to Android's Trash."
+                        else -> null
+                    }
+                    if (why != null) Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
+                    confirmDelete = true
+                    return@launch
                 }
-                if (why != null) Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
-                confirmDelete = true
+                FileOps.trash(context, items)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Couldn't move them to the Trash. Try again.", Toast.LENGTH_LONG).show()
+                vm.reload()
                 return@launch
             }
-            when (val r = FileOps.trash(context, items)) {
+            when (val r = result) {
                 TrashResult.Done -> nav.popBackStack()
                 is TrashResult.NeedsConfirmation -> launchSystem(r.intentSender)
                 is TrashResult.Failed -> {
@@ -151,7 +162,7 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
         ) {
             item(key = "top") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    CloseButton(onClick = { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart), description = "Stop selecting")
+                    CloseButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart), description = "Stop selecting")
                     if (vm.entries.isNotEmpty()) {
                         val all = vm.allSelected()
                         PillButton(
@@ -260,10 +271,13 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
         ConfirmDeleteDialog(count, onDismiss = { confirmDelete = false }, onConfirm = {
             confirmDelete = false
             val items = vm.selectedInOrder()
+            // FileOps deletes in the process scope: leaving this screen doesn't stop it half way.
             scope.launch {
                 try {
                     FileOps.deleteForever(context, items)
                     nav.popBackStack()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Toast.makeText(context, e.message ?: "Couldn't delete them.", Toast.LENGTH_LONG).show()
                     vm.reload()

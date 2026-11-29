@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.data.AppSettings
@@ -115,6 +116,7 @@ fun DetailsScreen(nav: NavController, loc: String) {
     val sheet = if (dark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
     val l = vm.loc
     val e = vm.entry
+    val close = dropUnlessResumed { nav.popBackStack() }
 
     fun deleteForever(target: Loc) {
         scope.launch {
@@ -156,12 +158,13 @@ fun DetailsScreen(nav: NavController, loc: String) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (dark) 0.6f else 0.4f))
+                .background(cs.scrim.copy(alpha = if (dark) 0.6f else 0.4f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClickLabel = "Close details",
-                ) { nav.popBackStack() },
+                    onClick = close,
+                ),
         )
         Column(
             Modifier

@@ -138,6 +138,11 @@ object CleanText {
 
     fun folders(n: Int): String = if (n == 1) "1 folder" else "${formatCount(n)} folders"
 
+    /** Duplicates that changed since the check, so they weren't cleared. */
+    fun leftAlone(n: Int): String =
+        if (n == 1) "1 file was left alone: its copies changed since the check. Check again to see them."
+        else "${formatCount(n)} files were left alone: their copies changed since the check. Check again to see them."
+
     /**
      * The right-hand amount on a rule row: ("2.4 GB", "186 files"), for empty folders
      * ("23", "folders"), and ("None", "") when the rule found nothing.

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -98,6 +99,7 @@ import com.iwankurnia.files.feature.browse.ops.goToFolder
 import com.iwankurnia.files.feature.browse.ops.groupItem
 import com.iwankurnia.files.feature.browse.ops.rememberAskNotificationsOnce
 import com.iwankurnia.files.feature.browse.ops.totalSizeOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -126,6 +128,7 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
         vm.message = null
     }
 
+    val close = dropUnlessResumed { nav.popBackStack() }
     val verb = if (copy) "Copy" else "Move"
     val count = vm.sources.size
     val crumbs = vm.crumbs()
@@ -140,7 +143,7 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
         ) {
             item(key = "close") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    CloseButton(onClick = { nav.popBackStack() }, description = "Cancel")
+                    CloseButton(onClick = close, description = "Cancel")
                 }
             }
             item(key = "title") {
@@ -247,7 +250,7 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Cancel", onClick = { nav.popBackStack() }, big = true)
+                PillButton("Cancel", onClick = close, big = true)
                 PillButton(
                     if (vm.busy) "Checking…" else "$verb to $target",
                     onClick = { askNotifications { vm.confirm() } },
@@ -550,6 +553,9 @@ private class MoveVm(app: Application, val sources: List<Loc>, val copy: Boolean
                 val list = withContext(Dispatchers.IO) { Sources.of(loc).list(loc.path) }
                 folders = list.filter { it.isDir && (showHidden || !it.hidden) }
                     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            } catch (e: CancellationException) {
+                // A newer open() took over; it shows its own result.
+                throw e
             } catch (e: Exception) {
                 folders = emptyList()
                 error = e.message ?: "Couldn't open this folder."
@@ -587,6 +593,8 @@ private class MoveVm(app: Application, val sources: List<Loc>, val copy: Boolean
                     clashIndex = 0
                     clashes = found
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 message = e.message ?: "Couldn't check the folder. Try again."
             } finally {
