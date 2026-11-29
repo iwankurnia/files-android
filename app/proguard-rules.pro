@@ -23,6 +23,9 @@
 # sshj and smbj build their ciphers, key exchanges, signatures and SMB messages by name/factory.
 -keep class net.schmizz.** { *; }
 -keep class com.hierynomus.** { *; }
+# smbj's event bus (mbassador) finds handlers and builds its subscriptions by reflection.
+-keep class net.engio.mbassy.** { *; }
+-dontwarn net.engio.mbassy.**
 -dontwarn net.schmizz.**
 -dontwarn com.hierynomus.**
 -dontwarn org.slf4j.**

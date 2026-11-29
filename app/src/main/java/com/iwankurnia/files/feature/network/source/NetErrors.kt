@@ -101,8 +101,19 @@ object NetErrors {
         if (chain.any { it is SocketException || it is java.io.EOFException }) {
             return "The connection to ${loc.name} dropped. Check that you're on the same Wi-Fi, then try again."
         }
-        val reason = e.message?.takeIf { it.isNotBlank() && it.length < 160 } ?: e.javaClass.simpleName
-        return "Something went wrong with ${loc.name}: $reason"
+        return "Something went wrong with ${loc.name}: ${plainReason(chain)}"
+    }
+
+    /**
+     * The deepest readable message, without the "ClassName: " prefixes that wrapping exceptions add
+     * (in the shrunk build those are meaningless names like "zq").
+     */
+    internal fun plainReason(chain: List<Throwable>): String {
+        val prefix = Regex("^([\\w.$]+(Exception|Error)?: )+")
+        val text = chain.asReversed().firstNotNullOfOrNull { t ->
+            t.message?.replace(prefix, "")?.trim()?.takeIf { it.isNotBlank() && it.length < 160 }
+        }
+        return text?.trimEnd('.')?.let { "$it." } ?: "an unexpected problem. Try again."
     }
 
     fun smb(status: NtStatus?, loc: SavedLocation): String = when (status) {
