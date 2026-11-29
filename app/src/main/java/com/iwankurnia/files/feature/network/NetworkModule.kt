@@ -25,8 +25,6 @@ import java.util.concurrent.TimeUnit
 object NetworkModule {
     const val CHANNEL_SEND_TO_PC = "send_to_pc"
 
-    lateinit var app: Application
-        private set
     lateinit var store: LocationStore
         private set
     lateinit var sources: NetworkSources
@@ -47,7 +45,6 @@ object NetworkModule {
     }
 
     fun init(app: Application) {
-        this.app = app
         store = LocationStore(File(app.filesDir, "network/locations.json"), AesGcmSecretCipher { KeystoreAes.key(KeystoreAes.CREDENTIALS_ALIAS) })
         sources = NetworkSources(store, http) { Xml.newPullParser() }
         tester = LocationTester(sources)

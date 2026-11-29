@@ -62,7 +62,9 @@ class SendToPcService : Service() {
             return START_NOT_STICKY
         }
         // Android wants the notification straight away, before any slow work.
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification("Starting…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, notification(if (server != null) url else "Starting…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        )
         if (server == null && startJob?.isActive != true) {
             SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.STARTING) }
             startJob = scope.launch { start() }
