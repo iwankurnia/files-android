@@ -54,6 +54,13 @@ class VaultStore(
         fun probe(file: File, kind: FileKind): MediaInfo = MediaInfo()
         /** Tells MediaStore about added or removed files (MediaScannerConnection.scanFile). */
         fun scan(paths: List<String>)
+
+        /**
+         * Scans a file taken out of the vault, then puts [dateTaken] back on its MediaStore row: the
+         * scanner re-derives DATE_TAKEN from the file's mtime when EXIF has no date or no zone, which
+         * would move an old photo to "today" (seen in Gallery 1.0 testing).
+         */
+        fun scanRestored(path: String, dateTaken: Long) = scan(listOf(path))
         fun downloadsDir(): File
         fun primaryRoot(): File
         fun now(): Long = System.currentTimeMillis()
@@ -507,7 +514,9 @@ class VaultStore(
                 }
             }
             val restored = target ?: throw IOException("Couldn't find a free name for ${e.displayName}.")
-            if (e.modified > 0) restored.setLastModified(e.modified)
+            // The original's time (or when it was taken) before MediaStore sees it, so it isn't filed under today.
+            val mtime = e.modified.takeIf { it > 0 } ?: e.dateTaken
+            if (mtime > 0) restored.setLastModified(mtime)
             synchronized(lock) { save(_entries.value.filterNot { it.id == e.id }) }
         } catch (ex: Exception) {
             tmp.delete()
@@ -516,7 +525,7 @@ class VaultStore(
         }
         fileOf(e.id).delete()
         val restored: File = target
-        runCatching { platform.scan(listOf(restored.absolutePath)) }
+        runCatching { platform.scanRestored(restored.absolutePath, e.dateTaken) }
         return restored
     }
 

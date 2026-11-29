@@ -89,6 +89,16 @@ internal class AndroidVaultPlatform(context: Context) : VaultStore.Platform {
         MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
     }
 
+    override fun scanRestored(path: String, dateTaken: Long) {
+        MediaScannerConnection.scanFile(app, arrayOf(path), null) { _, uri ->
+            if (uri == null || dateTaken <= 0) return@scanFile
+            runCatching {
+                val values = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.DATE_TAKEN, dateTaken) }
+                app.contentResolver.update(uri, values, null, null)
+            }
+        }
+    }
+
     override fun downloadsDir(): File = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
 
     override fun primaryRoot(): File = Environment.getExternalStorageDirectory()
