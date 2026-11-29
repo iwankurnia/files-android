@@ -2,6 +2,7 @@ package com.iwankurnia.files.feature.archive
 
 import android.app.Application
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,6 +152,8 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
     val progress by vm.progress.collectAsState()
     var pickDest by remember { mutableStateOf(false) }
     val idx = vm.index
+    // Back while unpacking stops it (and tidies up) rather than leaving it half done.
+    BackHandler(enabled = progress != null) { vm.cancelExtract() }
 
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -183,7 +186,7 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
                 }
                 vm.nodes.isEmpty() -> item(key = "empty") { EmptyState(if (vm.inner.isEmpty()) "This archive is empty." else "This folder is empty.") }
             }
-            itemsIndexed(vm.nodes, key = { _, n -> n.path }) { i, n ->
+            itemsIndexed(vm.nodes, key = { _, n -> "node:" + n.path }) { i, n ->
                 NodeRow(
                     node = n,
                     selected = n.path in vm.selected,
