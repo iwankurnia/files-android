@@ -60,6 +60,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Gallery opens the vault's unlock screen (feature.vault, docs/VAULT_PROVIDER.md). -->
+            <intent-filter>
+                <action android:name="com.iwankurnia.files.action.UNLOCK_VAULT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Opening and sharing files with other apps (core). -->

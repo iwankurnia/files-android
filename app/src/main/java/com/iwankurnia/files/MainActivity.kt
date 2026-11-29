@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -26,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.compose.rememberNavController
 import com.iwankurnia.files.core.data.AppSettings
 import com.iwankurnia.files.core.data.SettingsStore
@@ -33,15 +33,22 @@ import com.iwankurnia.files.core.ui.Cookie9
 import com.iwankurnia.files.core.ui.FilesTheme
 import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.PillStyle
+import com.iwankurnia.files.feature.vault.VaultContract
+import com.iwankurnia.files.feature.vault.VaultUnlockRequestScreen
 import com.iwankurnia.files.nav.AppNavHost
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity (still a ComponentActivity) so the vault can show BiometricPrompt. */
+class MainActivity : FragmentActivity() {
     /** All files access ("Allow access to manage all files"); re-checked every time we come back. */
     private val hasAccess = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (intent?.action == VaultContract.ACTION_UNLOCK_VAULT) {
+            showVaultUnlock()
+            return
+        }
         hasAccess.value = Environment.isExternalStorageManager()
         setContent {
             val settings by SettingsStore.flow(this).collectAsState(initial = AppSettings())
@@ -57,9 +64,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Gallery's "Unlock in Files" (docs/VAULT_PROVIDER.md): only the vault's lock screen, then
+     * RESULT_OK once the vault is open (RESULT_CANCELED on back) and straight back to the caller.
+     */
+    private fun showVaultUnlock() {
+        val fromGallery = callingPackage == VaultContract.GALLERY_PACKAGE
+        setContent {
+            val settings by SettingsStore.flow(this).collectAsState(initial = AppSettings())
+            FilesTheme(settings.theme) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    VaultUnlockRequestScreen(fromGallery) { ok ->
+                        setResult(if (ok) RESULT_OK else RESULT_CANCELED)
+                        finish()
+                    }
+                }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        hasAccess.value = Environment.isExternalStorageManager()
+        if (intent?.action != VaultContract.ACTION_UNLOCK_VAULT) hasAccess.value = Environment.isExternalStorageManager()
     }
 
     private fun askForAccess() {
