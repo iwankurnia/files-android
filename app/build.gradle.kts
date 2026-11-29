@@ -86,12 +86,18 @@ dependencies {
     implementation(libs.sshj)
     implementation(libs.okhttp)
     implementation(libs.nanohttpd)
+    implementation(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.pkix)
+    implementation(libs.zxing.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.kxml2)
+    testImplementation(libs.sshd.core)
+    testImplementation(libs.sshd.sftp)
 }
 
 /**
