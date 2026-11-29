@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- A file manager: every file on shared storage, SD cards and USB drives (user-granted in Settings). -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Trash and restore through Android's own bin without a prompt each time (user-granted). -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
+    <!-- Network shares on your own network and Send to PC. Nothing goes to the cloud. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Long copies and Send to PC keep running with a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Vault unlock. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- APK details: compare with the installed app, and hand an APK to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <!--
+        The shared vault (Files owns it; Gallery is a client). Only apps signed with the same key
+        as Files can hold this permission.
+    -->
+    <permission
+        android:name="com.iwankurnia.files.permission.VAULT"
+        android:label="Use the Files vault"
+        android:protectionLevel="signature" />
+
+    <application
+        android:name=".FilesApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:hasFragileUserData="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:requestLegacyExternalStorage="false"
+        android:theme="@style/Theme.Files">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opening and sharing files with other apps (core). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Shared vault for Gallery (feature.vault). -->
+        <provider
+            android:name=".feature.vault.VaultProvider"
+            android:authorities="com.iwankurnia.files.vault"
+            android:exported="true"
+            android:permission="com.iwankurnia.files.permission.VAULT" />
+
+        <!-- Copy, move, extract and network transfers (feature.browse). -->
+        <service
+            android:name=".feature.browse.ops.FileOpService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Send to PC web server (feature.network). -->
+        <service
+            android:name=".feature.network.sendtopc.SendToPcService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

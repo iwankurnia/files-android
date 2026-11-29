@@ -1,0 +1,111 @@
+package com.iwankurnia.files.core.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.iwankurnia.files.nav.BrowseRoute
+import com.iwankurnia.files.nav.CleanRoute
+import com.iwankurnia.files.nav.HomeRoute
+import com.iwankurnia.files.nav.SearchRoute
+import com.iwankurnia.files.nav.SendToPcRoute
+
+enum class MainTab(val label: String) { HOME("Home"), BROWSE("Browse"), CLEAN("Clean") }
+
+/**
+ * The floating bottom bar on Home, Browse, Category and Clean.
+ *
+ * Iwan's rule: the tab pill sits in the TRUE centre of the screen; the round buttons hang on the
+ * edges and never push it sideways. So this is a full-width Box, not a Row.
+ * [leadingIcon]/[onLeading] default to Send to PC; Browse passes "New folder" instead.
+ */
+@Composable
+fun MainNavBar(
+    nav: NavController,
+    current: MainTab,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector = Icons.Rounded.Laptop,
+    leadingDescription: String = "Send to PC",
+    onLeading: (() -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, bottom = 16.dp)
+            .height(64.dp),
+    ) {
+        RoundIconButton(
+            icon = leadingIcon,
+            contentDescription = leadingDescription,
+            onClick = onLeading ?: { nav.navigate(SendToPcRoute) },
+            modifier = Modifier.align(Alignment.CenterStart).shadow(10.dp, CircleShape, clip = false),
+            container = cs.surfaceContainerHigh.copy(alpha = 0.97f),
+            size = 56.dp,
+        )
+        FloatingPill(Modifier.align(Alignment.Center)) {
+            MainTab.entries.forEach { tab ->
+                val on = tab == current
+                Surface(
+                    onClick = { if (!on) goTab(nav, tab) },
+                    shape = CircleShape,
+                    color = if (on) cs.primaryContainer else Color.Transparent,
+                    contentColor = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                    modifier = Modifier.height(44.dp).semantics { role = Role.Tab; selected = on },
+                ) {
+                    Box(Modifier.padding(horizontal = 15.dp), contentAlignment = Alignment.Center) {
+                        Text(tab.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Surface(
+            onClick = { nav.navigate(SearchRoute) },
+            shape = CircleShape,
+            color = cs.primary,
+            contentColor = cs.onPrimary,
+            modifier = Modifier.align(Alignment.CenterEnd).size(60.dp).shadow(10.dp, CircleShape, clip = false),
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, contentDescription = "Search", modifier = Modifier.size(26.dp)) }
+        }
+    }
+}
+
+/** Tabs share one back stack root (Home); switching keeps each tab's place. */
+fun goTab(nav: NavController, tab: MainTab) {
+    val route: Any = when (tab) {
+        MainTab.HOME -> HomeRoute
+        MainTab.BROWSE -> BrowseRoute()
+        MainTab.CLEAN -> CleanRoute
+    }
+    nav.navigate(route) {
+        popUpTo<HomeRoute> { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
