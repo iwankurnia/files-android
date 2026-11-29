@@ -128,8 +128,15 @@ fun ChangePinFlow(onDone: () -> Unit) {
  */
 @Composable
 fun VaultUnlockRequestScreen(fromGallery: Boolean, onFinished: (Boolean) -> Unit) {
-    val unlocked by VaultSession.unlocked.collectAsState()
     val finish by rememberUpdatedState(onFinished)
+    // Only Gallery hears at once that the vault is already open. Any other caller gets an answer
+    // only after the PIN (or fingerprint), so it can't learn the lock state on its own.
+    val confirmFirst = remember { !fromGallery && VaultSession.unlocked.value }
+    if (confirmFirst) {
+        VaultConfirm(message = UNLOCK_TEXT, unlock = true, onDone = { ok -> finish(ok) })
+        return
+    }
+    val unlocked by VaultSession.unlocked.collectAsState()
     LaunchedEffect(unlocked) {
         if (unlocked) {
             // Gallery is about to use the vault while Files goes to the background.
@@ -143,13 +150,34 @@ fun VaultUnlockRequestScreen(fromGallery: Boolean, onFinished: (Boolean) -> Unit
     }
 }
 
+/**
+ * Asks for the vault's PIN (or fingerprint) whatever the lock state, e.g. before a change that
+ * needs it. [onDone] gets true once the PIN was right, false when the person backs out. With
+ * [unlock] false the vault's lock state is left as it is. Full screen, FLAG_SECURE on.
+ */
+@Composable
+fun VaultConfirm(message: String, unlock: Boolean = false, onDone: (Boolean) -> Unit) {
+    SecureVaultScreen()
+    val done by rememberUpdatedState(onDone)
+    BackHandler { done(false) }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        UnlockPane(onBack = { done(false) }, message = message, unlock = unlock, onConfirmed = { done(true) })
+    }
+}
+
 // ---- panes ------------------------------------------------------------------------------------
 
 private const val UNLOCK_TEXT =
     "The same vault as Gallery's Hidden, one PIN for both. Encrypted on this phone; other apps, file managers and a computer over USB see nothing in here."
 
+/**
+ * The PIN pad: unlocks the vault, or with [unlock] false only checks the PIN (or fingerprint).
+ * [onConfirmed] runs once either succeeded.
+ */
 @Composable
-private fun UnlockPane(onBack: () -> Unit) {
+private fun UnlockPane(onBack: () -> Unit, message: String = UNLOCK_TEXT, unlock: Boolean = true, onConfirmed: (() -> Unit)? = null) {
+    val confirmed by rememberUpdatedState(onConfirmed)
+    val checkOnly = !unlock
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
@@ -158,8 +186,10 @@ private fun UnlockPane(onBack: () -> Unit) {
     var shake by remember { mutableStateOf(0) }
     val settings by VaultSession.settings.collectAsState()
     val fingerprint = rememberFingerprintUnlock(
-        title = "Unlock the vault",
+        title = if (checkOnly) "Confirm it's you" else "Unlock the vault",
         onError = { status = it },
+        unlock = !checkOnly,
+        onSuccess = { confirmed?.invoke() },
     )
 
     LaunchedEffect(waitUntil) {
@@ -183,8 +213,11 @@ private fun UnlockPane(onBack: () -> Unit) {
     fun submit(entered: String) {
         busy = true
         scope.launch {
-            when (val r = VaultSession.unlockWithPin(entered)) {
-                PinResult.Ok -> status = null
+            when (val r = if (checkOnly) VaultSession.verifyPin(entered) else VaultSession.unlockWithPin(entered)) {
+                PinResult.Ok -> {
+                    status = null
+                    confirmed?.invoke()
+                }
                 is PinResult.Wrong -> {
                     shake++
                     status = if (r.triesBeforeWait > 0) {
@@ -205,7 +238,7 @@ private fun UnlockPane(onBack: () -> Unit) {
 
     val known = remember { VaultSession.knownPinLength() }
     PinScreen(
-        message = UNLOCK_TEXT,
+        message = message,
         status = status,
         statusIsError = status != null,
         digits = pin.length,
@@ -222,7 +255,7 @@ private fun UnlockPane(onBack: () -> Unit) {
         onSubmit = if (known == null && pin.length >= PinHasher.MIN_LENGTH) ({ submit(pin) }) else null,
         onDelete = { pin = pin.dropLast(1) },
         onFingerprint = fingerprint,
-        footer = lockFooter(settings.vaultLockAfter),
+        footer = if (checkOnly) null else lockFooter(settings.vaultLockAfter),
         onBack = onBack,
         shakeKey = shake,
     )
@@ -416,8 +449,8 @@ private fun countdown(ms: Long): String {
 /** The line under the keypad, from Settings → Vault → "Lock again". */
 internal fun lockFooter(after: VaultLockAfter): String = when (after) {
     VaultLockAfter.ON_LEAVE -> "Locks again as soon as you leave Files."
-    VaultLockAfter.ONE_MIN -> "Locks again when you leave Files or after 1 minute."
-    VaultLockAfter.FIVE_MIN -> "Locks again when you leave Files or after 5 minutes."
+    VaultLockAfter.ONE_MIN -> "Locks 1 minute after you leave Files."
+    VaultLockAfter.FIVE_MIN -> "Locks 5 minutes after you leave Files."
 }
 
 // ---- the screen ---------------------------------------------------------------------------------
@@ -588,24 +621,31 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
  * or null when fingerprint unlock is off in Settings, not set up on the phone, or no PIN exists.
  */
 @Composable
-private fun rememberFingerprintUnlock(title: String, onError: (String) -> Unit): (() -> Unit)? {
+private fun rememberFingerprintUnlock(
+    title: String,
+    onError: (String) -> Unit,
+    unlock: Boolean = true,
+    onSuccess: () -> Unit = {},
+): (() -> Unit)? {
     val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
     val enabled by VaultSession.fingerprintEnabled.collectAsState()
     val hasPin by VaultSession.hasPin.collectAsState()
     val errors by rememberUpdatedState(onError)
+    val succeeded by rememberUpdatedState(onSuccess)
     val available = remember(activity) {
         activity != null && BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     }
     if (activity == null || !available || !enabled || hasPin != true) return null
-    return remember(activity, title) {
+    return remember(activity, title, unlock) {
         {
             val prompt = BiometricPrompt(
                 activity,
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        VaultSession.unlockWithBiometric()
+                        if (unlock) VaultSession.unlockWithBiometric()
+                        succeeded()
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {

@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,13 +69,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.data.Volumes
 import com.iwankurnia.files.core.model.FileEntry
 import com.iwankurnia.files.core.model.FileKind
 import com.iwankurnia.files.core.model.LocalLoc
+import com.iwankurnia.files.core.model.Loc
 import com.iwankurnia.files.core.model.decodeLocs
 import com.iwankurnia.files.core.ui.BackButton
 import com.iwankurnia.files.core.ui.BottomBarPadding
@@ -91,6 +96,7 @@ import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.ThinBar
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.groupShape
+import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.vault.data.VaultBackup
 import com.iwankurnia.files.feature.vault.data.VaultEntry
 import com.iwankurnia.files.feature.vault.data.VaultPaths
@@ -106,6 +112,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -126,12 +133,36 @@ import java.util.Locale
 
 @Composable
 fun VaultScreen(nav: NavController) {
-    VaultGate(onBack = { nav.popBackStack() }) { VaultOpenPane(nav) }
+    VaultGate(onBack = dropUnlessResumed { nav.popBackStack() }) { VaultOpenPane(nav) }
 }
 
 @Composable
 fun VaultAddScreen(nav: NavController, locs: String) {
-    VaultGate(onBack = { nav.popBackStack() }) { AddPane(nav, locs) }
+    VaultGate(onBack = dropUnlessResumed { nav.popBackStack() }) { AddPane(nav, locs) }
+}
+
+/**
+ * For the built-in viewers (and the archive screen): when [loc] is a decrypted vault copy, keeps
+ * FLAG_SECURE on while the screen is shown, and goes back to the vault (its lock screen) as soon as
+ * the vault locks. The lock waits for these screens to leave before it wipes the copies.
+ */
+@Composable
+internal fun VaultCopyGuard(nav: NavController, loc: Loc?) {
+    val context = LocalContext.current
+    val isCopy = remember(loc) { VaultModule.isOpenCopy(context, loc) }
+    if (!isCopy) return
+    val entryId = (LocalViewModelStoreOwner.current as? NavBackStackEntry)?.id
+    DisposableEffect(Unit) {
+        VaultSession.copyShown()
+        onDispose { VaultSession.copyHidden() }
+    }
+    LaunchedEffect(Unit) {
+        VaultSession.unlocked.first { !it }
+        // Not dropUnlessResumed: this must also happen while Files is in the background.
+        if (!nav.popBackStack<VaultRoute>(inclusive = false) && entryId != null && nav.currentBackStackEntry?.id == entryId) {
+            nav.popBackStack()
+        }
+    }
 }
 
 // ---- open vault ---------------------------------------------------------------------------------
@@ -222,6 +253,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                 val file = withContext(Dispatchers.IO) {
                     store.takeOut(e.id) { b -> busy.value = Busy("Taking out ${e.displayName}…", fraction(b, e.sizeBytes)) }
                 }
+                FileOps.notifyChanged()
                 events.send(VaultEvent.Message("${file.name} is back in ${row.goesBackTo}."))
             } catch (ex: Exception) {
                 events.send(VaultEvent.Message("Couldn't take out ${e.displayName}. ${ex.message.orEmpty()}".trim()))
@@ -352,7 +384,7 @@ private fun VaultOpenPane(nav: NavController) {
         ) {
             item(key = "header") {
                 Box(Modifier.fillMaxWidth()) {
-                    BackButton({ nav.popBackStack() }, Modifier.align(Alignment.CenterStart))
+                    BackButton(dropUnlessResumed { nav.popBackStack() }, Modifier.align(Alignment.CenterStart))
                     PillButton("Lock now", { VaultSession.lock() }, icon = Icons.Rounded.Lock, modifier = Modifier.align(Alignment.CenterEnd))
                 }
             }
@@ -697,6 +729,8 @@ class VaultAddViewModel(app: Application) : AndroidViewModel(app) {
                             store.add(file) { b -> state.update { s -> s.copy(fileFraction = (b.toFloat() / size).coerceIn(0f, 1f)) } }
                         }
                         moved++
+                        // Listings (and the duplicates scan) must see that the original is gone.
+                        FileOps.notifyChanged()
                     } catch (e: Exception) {
                         errors += "${loc.name}: ${e.message ?: "couldn't be moved."}"
                     }
@@ -743,7 +777,7 @@ private fun AddPane(nav: NavController, locs: String) {
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.fillMaxWidth()) { BackButton({ nav.popBackStack() }, Modifier.align(Alignment.CenterStart)) }
+        Box(Modifier.fillMaxWidth()) { BackButton(dropUnlessResumed { nav.popBackStack() }, Modifier.align(Alignment.CenterStart)) }
         ScreenTitle(title, subtitle)
         if (!s.finished && s.total > 0) {
             Column(

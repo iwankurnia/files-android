@@ -7,6 +7,9 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import com.iwankurnia.files.core.model.LocalLoc
+import com.iwankurnia.files.core.model.Loc
+import com.iwankurnia.files.feature.archive.ArchiveSessions
 import com.iwankurnia.files.feature.vault.data.AndroidVaultPlatform
 import com.iwankurnia.files.feature.vault.data.KeystoreMasterKey
 import com.iwankurnia.files.feature.vault.data.VaultCrypto
@@ -39,6 +42,19 @@ object VaultModule {
     /** Decrypted copies for the built-in viewers: cacheDir/vault-open/<id>/<name>. */
     fun openCopiesDir(context: Context): File = File(context.applicationContext.cacheDir, "vault-open")
 
+    /**
+     * Entries opened from an archive that is itself a vault copy: cacheDir/vault-open/_archive/...
+     * ("_" never starts a vault id), so they are wiped with the other copies when the vault locks.
+     */
+    fun openArchiveEntriesDir(context: Context): File = File(openCopiesDir(context), "_archive")
+
+    /** True when [loc] is a decrypted copy (or something unpacked from one) in [openCopiesDir]. */
+    fun isOpenCopy(context: Context, loc: Loc?): Boolean =
+        loc is LocalLoc && loc.path.startsWith(openCopiesDir(context).absolutePath + "/")
+
+    /** How long the lock waits for viewers of decrypted copies to leave before wiping them anyway. */
+    private const val COPY_VIEWERS_GRACE_MS = 5_000L
+
     fun init(app: Application) {
         VaultSession.init(app)
         VaultSession.onLock { onLocked(app) }
@@ -57,7 +73,15 @@ object VaultModule {
     private fun onLocked(app: Context) {
         VaultThumbs.clear()
         storeInstance?.forgetKeys()
-        scope.launch { wipeOpenCopies(app) }
+        // Listings and passwords of archives opened from the vault go with the lock.
+        ArchiveSessions.forgetUnder(openCopiesDir(app))
+        scope.launch {
+            // Screens showing a decrypted copy leave first (VaultCopyGuard pops them back to the
+            // lock screen); they hold FLAG_SECURE until they are gone.
+            VaultSession.awaitCopyViewersGone(COPY_VIEWERS_GRACE_MS)
+            // Unlocked again meanwhile: those copies may be in use; the next lock wipes them.
+            if (!VaultSession.unlocked.value) wipeOpenCopies(app)
+        }
     }
 
     /** Deletes the decrypted copies (on start, when the vault locks, when its list shows again). */

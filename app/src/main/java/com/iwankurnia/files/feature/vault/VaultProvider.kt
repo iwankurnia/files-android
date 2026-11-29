@@ -19,6 +19,7 @@ import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import androidx.core.os.BundleCompat
+import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.vault.data.PinAdoption
 import com.iwankurnia.files.feature.vault.data.VaultEntry
 import com.iwankurnia.files.feature.vault.data.VaultException
@@ -349,6 +350,8 @@ class VaultProvider : ContentProvider() {
         val result = ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
             store().addStream(input, meta) { VaultSession.touchClient() }
         }
+        // Gallery deletes its original next: open listings and the duplicates scan look again.
+        if (!result.existing) FileOps.notifyChanged()
         return ok {
             putString(VaultContract.RESULT_ID, result.entry.id)
             putLong(VaultContract.RESULT_SIZE, result.entry.sizeBytes)
@@ -386,6 +389,7 @@ class VaultProvider : ContentProvider() {
         val store = store()
         store.entry(id) ?: return error(VaultContract.ERROR_NOT_FOUND, "That file isn't in the vault any more.")
         val file = store.takeOut(id) { VaultSession.touchClient() }
+        FileOps.notifyChanged()
         return ok { putString(VaultContract.RESULT_PATH, file.absolutePath) }
     }
 

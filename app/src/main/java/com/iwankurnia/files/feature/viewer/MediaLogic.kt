@@ -45,3 +45,17 @@ object Speeds {
         return "$s×"
     }
 }
+
+/** Picture sizes for media artwork. */
+object MediaLogic {
+    /**
+     * The power-of-two BitmapFactory sample size that keeps a [width]×[height] picture at least
+     * [target] px on its short side (1 when it is already small or the size is unknown).
+     */
+    fun sampleSize(width: Int, height: Int, target: Int): Int {
+        if (width <= 0 || height <= 0 || target <= 0) return 1
+        var sample = 1
+        while (minOf(width, height) / (sample * 2) >= target) sample *= 2
+        return sample
+    }
+}

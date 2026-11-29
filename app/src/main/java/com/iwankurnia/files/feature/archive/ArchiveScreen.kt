@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
@@ -45,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.data.SettingsStore
@@ -93,6 +97,7 @@ import com.iwankurnia.files.core.ui.ThinBar
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.groupShape
 import com.iwankurnia.files.core.ui.itemsLabel
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import com.iwankurnia.files.feature.viewer.FetchingScreen
 import com.iwankurnia.files.feature.viewer.ViewerMessage
 import com.iwankurnia.files.feature.viewer.tnum
@@ -100,6 +105,8 @@ import com.iwankurnia.files.nav.ArchiveRoute
 import com.iwankurnia.files.nav.BrowseRoute
 import com.iwankurnia.files.nav.Opener
 import kotlinx.coroutines.flow.receiveAsFlow
+
+private const val FROM_VAULT_NOTE = "This archive is in the vault: what you extract is no longer encrypted."
 
 /** Inside an archive (Archive.dc.html): look, pick, open one file, or extract. */
 @Composable
@@ -109,6 +116,9 @@ fun ArchiveScreen(nav: NavController, loc: String, inner: String) {
     val vm: ArchiveVm = viewModel(key = "archive:$loc:$inner") {
         ArchiveVm(app, runCatching { decodeLoc(loc) }.getOrNull(), inner)
     }
+    VaultCopyGuard(nav, vm.loc)
+    // Leaving the screen stops an entry that is still being unpacked to open.
+    DisposableEffect(vm) { onDispose { vm.cancelOpen() } }
 
     LaunchedEffect(vm) {
         vm.events.receiveAsFlow().collect { e ->
@@ -152,6 +162,7 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
     val progress by vm.progress.collectAsState()
     var pickDest by remember { mutableStateOf(false) }
     val idx = vm.index
+    val back = dropUnlessResumed { nav.popBackStack() }
     // Back while unpacking stops it (and tidies up) rather than leaving it half done.
     BackHandler(enabled = progress != null) { vm.cancelExtract() }
 
@@ -164,13 +175,14 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
         ) {
             item(key = "back") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    BackButton(onClick = { nav.popBackStack() })
+                    BackButton(onClick = back)
                 }
             }
             item(key = "head") { Header(vm, Modifier.padding(bottom = 16.dp)) }
             item(key = "note") {
                 NoteCard(
-                    "Looking inside does not unpack anything. Tap files to pick them, or open one to view it straight away.",
+                    "Looking inside does not unpack anything. Tap files to pick them, or open one to view it straight away." +
+                        if (vm.fromVault) " $FROM_VAULT_NOTE" else "",
                     accent = false, modifier = Modifier.padding(bottom = 16.dp),
                 )
             }
@@ -197,6 +209,7 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
                     },
                     onLongPress = { vm.toggle(n.path) },
                     onOpen = { vm.open(n) },
+                    onStopOpening = { vm.cancelOpen() },
                 )
             }
             item(key = "formats") {
@@ -274,7 +287,14 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
                         modifier = Modifier.clip(groupShape(i, rows.size)).background(cs.surfaceContainer).semantics { this.selected = on },
                     )
                 }
-                if (!vm.canNextTo) {
+                if (vm.fromVault) {
+                    NoteCard(
+                        "Extracting from the vault writes plain, unencrypted files to the phone. Other apps, and a computer over USB, can see them.",
+                        title = "These files leave the vault",
+                        icon = Icons.Rounded.Lock,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                } else if (!vm.canNextTo) {
                     Text(
                         "Archives on the network or opened from inside another archive unpack to the phone.",
                         color = cs.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(8.dp),
@@ -326,6 +346,7 @@ private fun NodeRow(
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onOpen: () -> Unit,
+    onStopOpening: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val meta = if (node.isDir) {
@@ -348,7 +369,19 @@ private fun NodeRow(
                     if (selected) RoundCheck(true) else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
                 } else {
                     if (opening) {
-                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp) }
+                        // Tap the spinner to stop opening a big entry.
+                        Surface(
+                            onClick = onStopOpening,
+                            shape = CircleShape,
+                            color = cs.surfaceContainerHigh,
+                            contentColor = cs.onSurface,
+                            modifier = Modifier.size(44.dp).semantics { contentDescription = "Stop opening ${node.name}" },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 2.5.dp)
+                                Icon(Icons.Rounded.Close, null, Modifier.size(16.dp))
+                            }
+                        }
                     } else {
                         RoundIconButton(
                             Icons.AutoMirrored.Rounded.OpenInNew, "Open ${node.name}", onOpen,

@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -75,10 +76,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -95,10 +98,13 @@ import com.iwankurnia.files.core.model.decodeLoc
 import com.iwankurnia.files.core.model.encode
 import com.iwankurnia.files.core.ui.FloatingPill
 import com.iwankurnia.files.core.ui.LocalKindColors
+import com.iwankurnia.files.core.ui.PillButton
+import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.RoundIconButton
 import com.iwankurnia.files.core.ui.ToolbarAction
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.feature.browse.ops.FileOps
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import com.iwankurnia.files.nav.DetailsRoute
 import com.iwankurnia.files.nav.Opener
 import kotlinx.coroutines.CancellationException
@@ -116,8 +122,10 @@ fun PhotoScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val vm: PhotoVm = viewModel(key = "photo:$loc") { PhotoVm(app, runCatching { decodeLoc(loc) }.getOrNull()) }
+    VaultCopyGuard(nav, vm.start)
     val cs = MaterialTheme.colorScheme
     val photos = vm.photos
+    val back = dropUnlessResumed { nav.popBackStack() }
     if (vm.error != null) {
         ViewerMessage(nav, "Can't show this photo", vm.error.orEmpty())
         return
@@ -178,7 +186,7 @@ fun PhotoScreen(nav: NavController, loc: String) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", { nav.popBackStack() }, container = glass())
+                    RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", back, container = glass())
                     Column(
                         Modifier.weight(1f).height(44.dp).clip(CircleShape).background(glass()).padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.Center,
@@ -241,7 +249,10 @@ private fun Filmstrip(vm: PhotoVm, photos: List<FileEntry>, current: Int, onPick
             itemsIndexed(photos, key = { _, e -> e.loc.encode() }) { i, e ->
                 val on = i == current
                 val tone = LocalKindColors.current.of(FileKind.IMAGE, cs)
-                val file = remember(e.loc) { NetCache.cachedOrNull(context, e.loc) }
+                // A network photo shows once its copy is on the phone; looking for it is disk work.
+                val file by produceState<File?>((e.loc as? LocalLoc)?.let { File(it.path) }, e.loc) {
+                    if (e.loc !is LocalLoc) value = withContext(Dispatchers.IO) { NetCache.cachedOrNull(context, e.loc) }
+                }
                 Box(
                     Modifier
                         .width(if (on) 52.dp else 44.dp)
@@ -256,11 +267,12 @@ private fun Filmstrip(vm: PhotoVm, photos: List<FileEntry>, current: Int, onPick
                             selected = on
                         },
                 ) {
-                    if (file != null && file.exists()) {
+                    val f = file
+                    if (f != null) {
                         val px = with(density) { 112.dp.roundToPx() }
-                        val req = remember(file, px) {
-                            ImageRequest.Builder(context).data(file).size(px).precision(Precision.INEXACT)
-                                .memoryCacheKey("strip-${file.path}-${e.modified}").build()
+                        val req = remember(f, px) {
+                            ImageRequest.Builder(context).data(f).size(px).precision(Precision.INEXACT)
+                                .memoryCacheKey("strip-${f.path}-${e.modified}").build()
                         }
                         AsyncImage(req, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
@@ -281,8 +293,13 @@ private fun ZoomablePhoto(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val file by produceState(NetCache.cachedOrNull(context, entry.loc)?.takeIf { it.exists() }, entry.loc) {
-        if (value == null) value = vm.fileFor(entry.loc)
+    var attempt by remember(entry.loc) { mutableIntStateOf(0) }
+    // A phone photo shows at once; a network one is copied first (on IO), and may fail.
+    val load by produceState<PhotoLoad>(if (entry.loc is LocalLoc) PhotoLoad.Ready(File(entry.loc.path)) else PhotoLoad.Loading, entry.loc, attempt) {
+        if (entry.loc is LocalLoc) return@produceState
+        value = PhotoLoad.Loading
+        val f = withContext(Dispatchers.IO) { NetCache.cachedOrNull(context, entry.loc) } ?: vm.fileFor(entry.loc)
+        value = if (f != null) PhotoLoad.Ready(f) else PhotoLoad.Failed
     }
     var scale by remember(entry.loc) { mutableFloatStateOf(1f) }
     var offset by remember(entry.loc) { mutableStateOf(Offset.Zero) }
@@ -311,8 +328,22 @@ private fun ZoomablePhoto(
             return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
         }
 
-        val f = file
-        if (f == null) {
+        val f = (load as? PhotoLoad.Ready)?.file
+        if (load == PhotoLoad.Failed) {
+            val cs = MaterialTheme.colorScheme
+            Column(
+                Modifier.padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Couldn't copy it", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
+                Text(
+                    "${entry.name} didn't come across from the network. Check you're on the same Wi-Fi, then try again.",
+                    style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
+                PillButton("Try again", { attempt++ }, style = PillStyle.ACCENT)
+            }
+        } else if (f == null) {
             CircularProgressIndicator()
         } else {
             val maxPx = with(density) { (max(box.width, box.height) * 1.5f).toInt().coerceAtMost(4096) }
@@ -378,7 +409,14 @@ private fun ZoomablePhoto(
     }
 }
 
-internal class PhotoVm(app: Application, private val start: Loc?) : AndroidViewModel(app) {
+/** A photo's file: being copied from the network, ready, or the copy failed. */
+private sealed interface PhotoLoad {
+    data object Loading : PhotoLoad
+    data class Ready(val file: File) : PhotoLoad
+    data object Failed : PhotoLoad
+}
+
+internal class PhotoVm(app: Application, val start: Loc?) : AndroidViewModel(app) {
     var photos by mutableStateOf<List<FileEntry>>(emptyList())
         private set
     var index by mutableStateOf(0)

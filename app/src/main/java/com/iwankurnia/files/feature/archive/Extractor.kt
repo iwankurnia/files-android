@@ -18,7 +18,13 @@ data class ExtractPlan(
     val totalFiles: Int,
     val anyEncrypted: Boolean,
 ) {
+    /** Whether the unpacked files fit in [freeBytes], with a margin so the phone isn't left full. */
+    fun fitsIn(freeBytes: Long): Boolean = totalBytes <= freeBytes - SPACE_MARGIN
+
     companion object {
+        /** Left free after unpacking: Android misbehaves on a completely full disk. */
+        const val SPACE_MARGIN = 32L * 1024 * 1024
+
         /**
          * [selection] = paths of picked rows at folder [inner] (files or folders); null or empty
          * = the whole archive. Picked rows land at the top of the destination.
@@ -146,7 +152,7 @@ class Extractor(
     private fun dirFor(rel: String): File? {
         dirMap[rel]?.let { return it }
         val parent = if ('/' in rel) dirFor(ArchivePaths.parentOf(rel)) ?: return null else destRoot
-        val name = ArchivePaths.nameOf(rel)
+        val name = ArchivePaths.safeSegment(ArchivePaths.nameOf(rel))
         var dir = File(parent, name)
         if (dir.exists() && !dir.isDirectory) {
             dir = File(parent, NameRules.keepBothName(name, isDir = true) { File(parent, it).exists() })
@@ -163,7 +169,8 @@ class Extractor(
     /** Where an archive-relative file goes; a taken name becomes "name (1).ext". */
     private fun fileFor(rel: String): File? {
         val parent = if ('/' in rel) dirFor(ArchivePaths.parentOf(rel)) ?: return null else destRoot
-        val name = ArchivePaths.nameOf(rel)
+        // Names a card or USB drive can't take (":", "?", over 255 bytes) are cleaned, not fatal.
+        val name = ArchivePaths.safeSegment(ArchivePaths.nameOf(rel))
         var f = File(parent, name)
         if (f.exists()) f = File(parent, NameRules.keepBothName(name, isDir = false) { File(parent, it).exists() })
         return if (inside(f)) f else null

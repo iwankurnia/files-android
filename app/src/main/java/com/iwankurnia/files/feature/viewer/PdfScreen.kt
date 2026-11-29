@@ -109,6 +109,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -122,8 +123,11 @@ import com.iwankurnia.files.core.ui.RoundIconButton
 import com.iwankurnia.files.core.ui.ToolbarAction
 import com.iwankurnia.files.nav.DetailsRoute
 import com.iwankurnia.files.nav.Opener
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,6 +142,7 @@ fun PdfScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val vm: PdfVm = viewModel(key = "pdf:$loc") { PdfVm(app, runCatching { decodeLoc(loc) }.getOrNull()) }
+    VaultCopyGuard(nav, vm.loc)
     when (val p = vm.phase) {
         PdfPhase.Fetching -> {
             val (d, t) = vm.fetch.collectAsState().value
@@ -250,7 +255,8 @@ private fun PdfContent(nav: NavController, vm: PdfVm) {
             ) {
                 items(count, key = { it }) { i ->
                     val (w, h) = vm.sizes[i]
-                    val aspect = h.toFloat() / w.coerceAtLeast(1)
+                    // A page under 1 pt across or down would make a zero or infinite ratio.
+                    val aspect = h.coerceAtLeast(1).toFloat() / w.coerceAtLeast(1)
                     val renderW = PdfLogic.renderWidth(basePageWPx.roundToInt(), zoom, aspect)
                     PdfPage(vm, i, pageW, aspect, renderW, filter)
                 }
@@ -263,7 +269,7 @@ private fun PdfContent(nav: NavController, vm: PdfVm) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", { nav.popBackStack() }, container = glass())
+            RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", dropUnlessResumed { nav.popBackStack() }, container = glass())
             Box(
                 Modifier.weight(1f).height(44.dp).clip(CircleShape).background(glass()).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
@@ -317,7 +323,7 @@ private fun PdfContent(nav: NavController, vm: PdfVm) {
                             shape = RoundedCornerShape(8.dp),
                             color = cs.surfaceContainerHighest,
                             border = if (i == current) androidx.compose.foundation.BorderStroke(3.dp, cs.primary) else null,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(w.toFloat() / h.coerceAtLeast(1)).semantics { contentDescription = "Page ${i + 1}" },
+                            modifier = Modifier.fillMaxWidth().aspectRatio(w.coerceAtLeast(1).toFloat() / h.coerceAtLeast(1)).semantics { contentDescription = "Page ${i + 1}" },
                         ) {
                             bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.FillBounds, colorFilter = filter, modifier = Modifier.fillMaxSize()) }
                         }
@@ -518,33 +524,39 @@ internal class PdfVm(app: Application, val loc: Loc?) : AndroidViewModel(app) {
         }
     }
 
+    private var searchJob: Job? = null
+
+    /**
+     * Finds [q] page by page. Each page takes the render thread on its own, so pages keep drawing
+     * meanwhile, and a new search (or closing find) stops the old one.
+     */
     @SuppressLint("NewApi")
     fun search(q: String) {
+        searchJob?.cancel()
         query = q
         if (q.isBlank() || Build.VERSION.SDK_INT < 35) {
             matches = emptyList()
             matchesByPage = emptyMap()
+            searching = false
             return
         }
         searching = true
-        viewModelScope.launch {
-            val found = withContext(renderThread) {
-                val r = renderer ?: return@withContext emptyList()
-                val out = mutableListOf<PdfMatch>()
-                for (i in 0 until r.pageCount) {
-                    runCatching {
-                        r.openPage(i).use { p -> p.searchText(q).forEach { m -> out += PdfMatch(i, m.bounds.toList()) } }
-                    }
-                    if (out.size > 2000) break
+        searchJob = viewModelScope.launch {
+            val found = mutableListOf<PdfMatch>()
+            for (i in sizes.indices) {
+                ensureActive()
+                found += withContext(renderThread) {
+                    val r = renderer ?: return@withContext emptyList()
+                    runCatching { r.openPage(i).use { p -> p.searchText(q).map { m -> PdfMatch(i, m.bounds.toList()) } } }.getOrDefault(emptyList())
                 }
-                out
+                if (found.size > 2000) break
             }
             if (query == q) {
                 matches = found
                 matchesByPage = found.groupBy { it.page }
                 current = 0
+                searching = false
             }
-            searching = false
         }
     }
 
@@ -554,6 +566,9 @@ internal class PdfVm(app: Application, val loc: Loc?) : AndroidViewModel(app) {
     }
 
     fun closeFind() {
+        searchJob?.cancel()
+        searchJob = null
+        searching = false
         finding = false
         query = ""
         matches = emptyList()

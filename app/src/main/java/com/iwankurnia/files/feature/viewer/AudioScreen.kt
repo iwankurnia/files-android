@@ -36,6 +36,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,6 +59,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.AudioAttributes
@@ -85,10 +90,14 @@ import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.formatDuration
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.browse.ops.NameRules
+import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Cover art is decoded at about this size (the sheet shows it at 190 dp). */
+private const val ART_PX = 512
 
 /** A player for phone and network files: our data source, audio focus, pause on headphones out. */
 @OptIn(UnstableApi::class)
@@ -126,8 +135,17 @@ fun AudioScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val vm: AudioVm = viewModel(key = "audio:$loc") { AudioVm(app, runCatching { decodeLoc(loc) }.getOrNull()) }
+    VaultCopyGuard(nav, vm.start)
     val cs = MaterialTheme.colorScheme
     val tone = LocalKindColors.current.of(FileKind.AUDIO, cs)
+    val close = dropUnlessResumed { nav.popBackStack() }
+    // No background playback in 1.0: pause when Files goes away, like the video player.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) vm.player.pause() }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
 
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -143,7 +161,7 @@ fun AudioScreen(nav: NavController, loc: String) {
     Box(Modifier.fillMaxSize().background(cs.scrim.copy(alpha = 0.55f))) {
         Box(
             Modifier.fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { nav.popBackStack() }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close)
                 .semantics { contentDescription = "Close the player" },
         )
         Column(
@@ -222,7 +240,7 @@ internal fun Player.seekForward10() {
     seekTo(if (d != C.TIME_UNSET && d > 0) (currentPosition + 10_000).coerceAtMost(d) else currentPosition + 10_000)
 }
 
-internal class AudioVm(app: Application, private val start: Loc?) : AndroidViewModel(app) {
+internal class AudioVm(app: Application, val start: Loc?) : AndroidViewModel(app) {
     val player: ExoPlayer = newPlayer(app, music = true)
     var playing by mutableStateOf(false)
         private set
@@ -264,7 +282,14 @@ internal class AudioVm(app: Application, private val start: Loc?) : AndroidViewM
 
             override fun onMediaMetadataChanged(m: MediaMetadata) {
                 m.title?.toString()?.takeIf { it.isNotBlank() }?.let { title = it }
-                if (art == null) m.artworkData?.let { d -> art = runCatching { BitmapFactory.decodeByteArray(d, 0, d.size)?.asImageBitmap() }.getOrNull() }
+                val d = m.artworkData ?: return
+                if (art != null) return
+                val forLoc = current
+                // Cover art can be several megapixels: decode it small, off the main thread.
+                viewModelScope.launch {
+                    val a = withContext(Dispatchers.Default) { decodeArt(d) }
+                    if (a != null && art == null && current == forLoc) art = a
+                }
             }
 
             override fun onPlayerError(e: PlaybackException) {
@@ -312,7 +337,7 @@ internal class AudioVm(app: Application, private val start: Loc?) : AndroidViewM
         return try {
             r.setDataSource(path)
             val t = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
-            val pic = r.embeddedPicture?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+            val pic = r.embeddedPicture?.let { decodeArt(it) }
             t to pic
         } catch (_: Exception) {
             null to null
@@ -320,6 +345,14 @@ internal class AudioVm(app: Application, private val start: Loc?) : AndroidViewM
             runCatching { r.release() }
         }
     }
+
+    /** Cover art at about the size it is shown (190 dp), not the full picture. */
+    private fun decodeArt(bytes: ByteArray): ImageBitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val opts = BitmapFactory.Options().apply { inSampleSize = MediaLogic.sampleSize(bounds.outWidth, bounds.outHeight, ART_PX) }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+    }.getOrNull()
 
     private suspend fun loadFolder(l: Loc) {
         val parent = l.parent() ?: return

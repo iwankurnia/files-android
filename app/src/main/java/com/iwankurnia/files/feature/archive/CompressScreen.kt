@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -109,6 +110,7 @@ fun CompressScreen(nav: NavController, locs: String) {
     val cs = MaterialTheme.colorScheme
     val progress by vm.progress.collectAsState()
     var made by remember { mutableStateOf<File?>(null) }
+    val back = dropUnlessResumed { nav.popBackStack() }
 
     fun finish(archive: File) {
         nav.popBackStack()
@@ -136,7 +138,7 @@ fun CompressScreen(nav: NavController, locs: String) {
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (progress == null) nav.popBackStack() }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (progress == null) back() }
                 .semantics { contentDescription = "Close" },
         )
         Column(
@@ -258,7 +260,7 @@ fun CompressScreen(nav: NavController, locs: String) {
                 )
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Cancel", { nav.popBackStack() })
+                    PillButton("Cancel", back)
                     PillButton("Make .${vm.ext}", { vm.make() }, style = PillStyle.ACCENT, modifier = Modifier.weight(1f))
                 }
             }

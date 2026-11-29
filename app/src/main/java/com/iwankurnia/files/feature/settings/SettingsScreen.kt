@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.iwankurnia.files.BuildConfig
 import com.iwankurnia.files.core.data.AppSettings
@@ -56,7 +57,9 @@ import com.iwankurnia.files.core.ui.SectionCap
 import com.iwankurnia.files.core.ui.Segmented
 import com.iwankurnia.files.core.ui.SwitchRow
 import com.iwankurnia.files.feature.vault.ChangePinFlow
+import com.iwankurnia.files.feature.vault.VaultConfirm
 import com.iwankurnia.files.feature.vault.VaultSession
+import com.iwankurnia.files.feature.vault.VaultSettingsRule
 import com.iwankurnia.files.nav.NetworkRoute
 import kotlinx.coroutines.launch
 
@@ -70,14 +73,29 @@ fun SettingsScreen(nav: NavController) {
     val places by NetworkCatalog.placesFlow.collectAsStateWithLifecycle()
     val biometric = remember { runCatching { BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) }.getOrDefault(BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE) }
     var changingPin by rememberSaveable { mutableStateOf(false) }
+    // A vault change waiting for the PIN (made only once it is right).
+    var needsPin by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val back = dropUnlessResumed { nav.popBackStack() }
 
     fun update(change: (AppSettings) -> AppSettings) {
         scope.launch { SettingsStore.update(context, change) }
     }
 
+    /** Makes the vault easier to open only with the PIN, unless it is open already. */
+    fun vaultChange(weakens: Boolean, apply: () -> Unit) {
+        if (VaultSettingsRule.asksForPin(weakens, VaultSession.hasPin.value, VaultSession.unlocked.value)) needsPin = apply else apply()
+    }
+
     if (changingPin) {
         BackHandler { changingPin = false }
         ChangePinFlow(onDone = { changingPin = false })
+        return
+    }
+    needsPin?.let { apply ->
+        VaultConfirm(message = "This makes the vault easier to open, so it needs the vault's PIN first.") { ok ->
+            needsPin = null
+            if (ok) apply()
+        }
         return
     }
 
@@ -92,7 +110,7 @@ fun SettingsScreen(nav: NavController) {
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        BackButton(onClick = { nav.popBackStack() })
+        BackButton(onClick = back)
         Text(
             "Settings",
             style = MaterialTheme.typography.headlineLarge,
@@ -160,7 +178,8 @@ fun SettingsScreen(nav: NavController) {
             if (biometric == BiometricManager.BIOMETRIC_SUCCESS || biometric == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
                 item {
                     SwitchRow(
-                        "Unlock with fingerprint", fingerprint, { on -> VaultSession.setFingerprintEnabled(on) },
+                        "Unlock with fingerprint", fingerprint,
+                        { on -> vaultChange(VaultSettingsRule.weakens(fingerprintOn = on)) { VaultSession.setFingerprintEnabled(on) } },
                         subtitle = if (biometric == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) "No fingerprint is set up on this phone yet. Add one in Android's settings." else null,
                     )
                 }
@@ -170,7 +189,11 @@ fun SettingsScreen(nav: NavController) {
                     "Lock again",
                     options = VaultLockAfter.entries.map { it.label },
                     selected = s.vaultLockAfter.label,
-                    onSelect = { o -> VaultLockAfter.entries.firstOrNull { it.label == o }?.let { v -> update { it.copy(vaultLockAfter = v) } } },
+                    onSelect = { o ->
+                        VaultLockAfter.entries.firstOrNull { it.label == o }?.let { v ->
+                            vaultChange(VaultSettingsRule.weakens(s.vaultLockAfter, v)) { update { it.copy(vaultLockAfter = v) } }
+                        }
+                    },
                 )
             }
             item {

@@ -112,6 +112,9 @@ class VaultStore(
 
     private val indexFile = File(dir, INDEX)
     private val lock = Any()
+
+    /** Ids being taken out right now (Files and Gallery can ask for the same one at once). */
+    private val takingOut: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private var loadedOnce = false
 
     /** Tests: runs between writing an encrypted copy and reading it back (to damage it). */
@@ -487,12 +490,24 @@ class VaultStore(
      */
     fun takeOut(id: String, onBytes: (Long) -> Unit = {}): File {
         requireReady()
-        val e = entry(id) ?: throw IOException("That file isn't in the vault any more.")
+        val known = entry(id) ?: throw IOException("That file isn't in the vault any more.")
+        if (!takingOut.add(id)) throw IOException("${known.displayName} is already being taken out.")
+        try {
+            // Another take-out may have finished just before this one started.
+            val e = entry(id) ?: throw IOException("That file isn't in the vault any more.")
+            return takeOutNow(e, onBytes)
+        } finally {
+            takingOut.remove(id)
+        }
+    }
+
+    private fun takeOutNow(e: VaultEntry, onBytes: (Long) -> Unit): File {
         val folder = takeOutFolder(e)
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Couldn't open ${folder.name} to put ${e.displayName} back.")
         requireSpace(e.sizeBytes, where = folder)
         val name = VaultPaths.safeName(e.displayName, e.id)
-        val tmp = File(folder, ".${e.id}.vault-restore.tmp")
+        // A temp name of its own per run, so two take-outs can never write into one file.
+        val tmp = File(folder, ".${e.id}.${UUID.randomUUID().toString().take(8)}.vault-restore.tmp")
         var target: File? = null
         try {
             FileOutputStream(tmp).use { out ->
