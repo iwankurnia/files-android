@@ -60,9 +60,14 @@ class LocationTester(private val sources: NetworkSources) {
         val source = sources.detached(probe) as SftpSource
         return try {
             var start = loc.path.trim()
-            val resolved = if (start.isEmpty() || start.startsWith("~")) {
-                val home = source.homeFolder()
-                start = if (start.startsWith("~")) home.trimEnd('/') + start.removePrefix("~") else home
+            // Empty = home; "~/x" and "x" are inside home. Saved as the absolute path.
+            val resolved = if (!start.startsWith("/")) {
+                val home = source.homeFolder().trimEnd('/')
+                start = when {
+                    start.isEmpty() -> home.ifEmpty { "/" }
+                    start.startsWith("~") -> home + "/" + start.removePrefix("~").trimStart('/')
+                    else -> "$home/$start"
+                }.let { com.iwankurnia.files.feature.network.data.NetPaths.normalise(it) }
                 start
             } else null
             val n = source.list(start).size

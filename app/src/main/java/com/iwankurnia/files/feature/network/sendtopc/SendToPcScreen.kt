@@ -294,7 +294,7 @@ private fun QrCode(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun notificationsAllowed(context: Context) =
+private fun notificationsAllowed(context: Context) = android.os.Build.VERSION.SDK_INT < 33 ||
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 private fun askedForNotifications(context: Context) =

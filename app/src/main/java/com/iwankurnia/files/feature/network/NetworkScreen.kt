@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +77,8 @@ fun NetworkScreen(nav: NavController) {
     val vm: NetworkViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val access = rememberLocalNetworkAccess { ok -> if (ok) vm.refresh(true) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh(access.granted) }
+    val context = LocalContext.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh(hasLocalNetworkAccess(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
     LaunchedEffect(Unit) { if (!access.granted) access.request() }
 

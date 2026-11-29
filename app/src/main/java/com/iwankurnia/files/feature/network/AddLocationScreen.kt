@@ -108,7 +108,7 @@ fun AddLocationScreen(nav: NavController, editId: String?, host: String?, kind: 
                 when (vm.kind) {
                     LocationKind.SMB -> "Windows shares, most NAS boxes and Macs with file sharing on."
                     LocationKind.SFTP -> "Any computer with SSH, like a Raspberry Pi or a Linux server."
-                    LocationKind.WEBDAV -> "Self-hosted servers that speak WebDAV, like Nextcloud."
+                    LocationKind.WEBDAV -> "Self-hosted servers that speak WebDAV over HTTPS."
                 },
                 modifier = Modifier.padding(horizontal = 8.dp),
                 fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,

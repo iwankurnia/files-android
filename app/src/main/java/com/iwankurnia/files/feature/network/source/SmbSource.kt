@@ -10,6 +10,7 @@ import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.auth.NtlmAuthenticator
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
@@ -64,6 +65,8 @@ class SmbSource(location: SavedLocation) : PooledSource<SmbSource.Conn>(location
     override suspend fun list(path: String): List<FileEntry> = call { c ->
         c.share.list(NetPaths.toSmb(path))
             .filter { it.fileName != "." && it.fileName != ".." }
+            // Windows' own hidden system folders ($RECYCLE.BIN, System Volume Information).
+            .filter { (it.fileAttributes and HIDDEN_SYSTEM) != HIDDEN_SYSTEM }
             .map { info ->
                 val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
                 entry(NetPaths.child(path, info.fileName), info.fileName, isDir, info.endOfFile, info.lastWriteTime.toEpochMillis())
@@ -170,6 +173,8 @@ class SmbSource(location: SavedLocation) : PooledSource<SmbSource.Conn>(location
     }
 
     companion object {
+        private val HIDDEN_SYSTEM = FileAttributes.FILE_ATTRIBUTE_HIDDEN.value or FileAttributes.FILE_ATTRIBUTE_SYSTEM.value
+
         /** smbj connects through this factory, which is the only way to give the connect a time limit. */
         private object TimedSocketFactory : SocketFactory() {
             private const val CONNECT_MS = 8_000
@@ -190,6 +195,8 @@ class SmbSource(location: SavedLocation) : PooledSource<SmbSource.Conn>(location
         fun config(): SmbConfig = SmbConfig.builder()
             .withTimeout(30, TimeUnit.SECONDS)
             .withSocketFactory(TimedSocketFactory)
+            // NTLM only: home servers don't use Kerberos, and Android has no GSS-API for SPNEGO.
+            .withAuthenticators(NtlmAuthenticator.Factory())
             .build()
     }
 }

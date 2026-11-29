@@ -58,11 +58,13 @@ class SendToPcServer(
         } catch (e: Exception) {
             json(Response.Status.INTERNAL_ERROR, buildJsonObject { put("error", "Something went wrong on the phone.") })
         }
+        // A refused upload leaves its body unread on the connection: close it so the next request starts clean.
+        val hasBody = (session.headers["content-length"]?.toLongOrNull() ?: 0L) > 0
+        if (hasBody && response.status.requestStatus !in 200..299) response.closeConnection(true)
         response.addHeader("X-Content-Type-Options", "nosniff")
         response.addHeader("Referrer-Policy", "no-referrer")
         response.addHeader("Cache-Control", "no-store")
         response.addHeader("X-Frame-Options", "DENY")
-        response.addHeader("Strict-Transport-Security", "max-age=0")
         return response
     }
 
