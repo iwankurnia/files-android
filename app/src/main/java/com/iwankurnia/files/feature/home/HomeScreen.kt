@@ -102,6 +102,7 @@ import com.iwankurnia.files.feature.browse.data.Category
 import com.iwankurnia.files.feature.browse.ops.OpProgressCard
 import com.iwankurnia.files.feature.browse.parentLabel
 import com.iwankurnia.files.feature.browse.recentWhen
+import com.iwankurnia.files.nav.NetworkRoute
 import com.iwankurnia.files.nav.AddLocationRoute
 import com.iwankurnia.files.nav.BrowseRoute
 import com.iwankurnia.files.nav.CategoryRoute
@@ -152,7 +153,11 @@ fun HomeScreen(nav: NavController) {
             StorageSection(s, onOpen = { nav.navigate(BrowseRoute(LocalLoc(it.path).encode())) }, onEject = { openStorageSettings(context) })
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionCap("Network")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SectionCap("Network", Modifier.weight(1f))
+                    // The Network screen: saved places with their status, and servers found on this Wi-Fi.
+                    PillButton("Manage", { nav.navigate(NetworkRoute) })
+                }
                 Group {
                     places.forEach { p ->
                         item {
