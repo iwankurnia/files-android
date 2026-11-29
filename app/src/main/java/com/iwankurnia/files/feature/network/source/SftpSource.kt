@@ -22,6 +22,7 @@ import net.schmizz.sshj.userauth.method.AuthPassword
 import net.schmizz.sshj.userauth.method.PasswordResponseProvider
 import net.schmizz.sshj.userauth.password.PasswordFinder
 import net.schmizz.sshj.userauth.password.Resource
+import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.EnumSet
@@ -135,14 +136,14 @@ class SftpSource(
             runCatching { rf.close() }
             throw e
         }
-        guard(length, { pos, buf, off, len -> rf.read(pos, buf, off, len) }) { rf.close() }
+        guard(length, { pos, buf, off, len -> rf.read(pos, buf, off, minOf(len, MAX_REQUEST)) }) { rf.close() }
     }
 
     override suspend fun openWrite(path: String, append: Boolean): OutputStream = call { c ->
         val modes = if (append) EnumSet.of(OpenMode.WRITE, OpenMode.CREAT, OpenMode.APPEND) else EnumSet.of(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)
         val rf = c.sftp.open(NetPaths.normalise(path), modes)
         val start = if (append) runCatching { rf.length() }.getOrDefault(0L) else 0L
-        guard(rf.RemoteFileOutputStream(start, 16)) { rf.close() }
+        guard(ChunkedOutput(rf.RemoteFileOutputStream(start, 16), MAX_REQUEST)) { rf.close() }
     }
 
     override suspend fun mkdirs(path: String) = call { c -> c.sftp.mkdirs(NetPaths.normalise(path)) }
@@ -185,6 +186,29 @@ class SftpSource(
 
     /** The folder the server starts in ("~"), for an empty "Start in folder". */
     suspend fun homeFolder(): String = call { c -> c.sftp.canonicalize(".") }
+
+    /**
+     * sshj sends each write as one SFTP message, and servers refuse big ones (OpenSSH's limit is
+     * 256 KB, Files copies with 256 KB buffers), so writes go out in 32 KB pieces, 16 in flight.
+     */
+    private class ChunkedOutput(out: OutputStream, private val max: Int) : FilterOutputStream(out) {
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            var o = off
+            var left = len
+            while (left > 0) {
+                val n = minOf(left, max)
+                out.write(b, o, n)
+                o += n
+                left -= n
+            }
+        }
+
+        override fun close() = out.close()
+    }
+
+    private companion object {
+        const val MAX_REQUEST = 32 * 1024
+    }
 
     private fun passwordFinder(secret: String) = object : PasswordFinder {
         override fun reqPassword(resource: Resource<*>?): CharArray = secret.toCharArray()

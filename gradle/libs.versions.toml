@@ -33,6 +33,8 @@ bouncycastle = "1.79"
 zxing = "3.5.3"
 # Tests: a real XmlPullParser (the one Android itself ships) for the WebDAV PROPFIND parser.
 kxml2 = "2.3.0"
+# Tests: a real SFTP server on the loopback for SftpSource.
+apacheSshd = "2.14.0"
 junit = "4.13.2"
 
 [libraries]
@@ -70,6 +72,8 @@ bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", versi
 bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
+sshd-core = { group = "org.apache.sshd", name = "sshd-core", version.ref = "apacheSshd" }
+sshd-sftp = { group = "org.apache.sshd", name = "sshd-sftp", version.ref = "apacheSshd" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }

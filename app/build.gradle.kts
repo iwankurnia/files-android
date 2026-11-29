@@ -96,6 +96,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kxml2)
+    testImplementation(libs.sshd.core)
+    testImplementation(libs.sshd.sftp)
 }
 
 /**
