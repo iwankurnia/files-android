@@ -2,6 +2,10 @@ package com.iwankurnia.files.feature.network.source.webdav
 
 import com.iwankurnia.files.feature.network.source.PinMismatchException
 import com.iwankurnia.files.feature.network.sendtopc.SelfSignedCert
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -116,6 +120,47 @@ class WebDavLogicTest {
             </D:multistatus>
         """.trimIndent()
         assertEquals(listOf("a.txt"), PropfindParser.children("/dav", parse(xml)).map { it.name })
+    }
+
+    @Test fun dotAndDotDotAreNeverChildren() {
+        // A ".." child would be addressed as /dav/.., which resolves to the parent: Delete would remove it.
+        val xml = """
+            <D:multistatus xmlns:D="DAV:">
+              <D:response><D:href>/dav/Photos/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+              <D:response><D:href>/dav/Photos/..</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+              <D:response><D:href>/dav/Photos/%2E%2E/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+              <D:response><D:href>/dav/Photos/./</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+              <D:response><D:href>/dav/Photos/a.jpg</D:href><D:propstat><D:prop><D:getcontentlength>1</D:getcontentlength></D:prop></D:propstat></D:response>
+            </D:multistatus>
+        """.trimIndent()
+        assertEquals(listOf("a.jpg"), PropfindParser.children("/dav/Photos", parse(xml)).map { it.name })
+        // The same when a proxy rewrites the paths and only the fallback applies.
+        assertEquals(listOf("a.jpg"), PropfindParser.children("/elsewhere", parse(xml)).map { it.name })
+    }
+
+    @Test fun multiStatusIsNotSuccessForDeleteOrMove() {
+        assertTrue(WebDavSource.completed(200))
+        assertTrue(WebDavSource.completed(201))
+        assertTrue(WebDavSource.completed(204))
+        assertFalse(WebDavSource.completed(207))
+        assertFalse(WebDavSource.completed(403))
+    }
+
+    private fun challenge(url: String) = Response.Builder()
+        .request(Request.Builder().url(url).build())
+        .protocol(Protocol.HTTP_1_1)
+        .code(401)
+        .message("Unauthorized")
+        .header("WWW-Authenticate", "Basic realm=\"nas\"")
+        .build()
+
+    @Test fun credentialsGoOnlyToTheLocationsOwnOrigin() {
+        val auth = DavAuth("iwan", "pw", "https://nas.local:5006/dav/".toHttpUrl())
+        assertTrue(auth.authenticator.authenticate(null, challenge("https://nas.local:5006/dav/a.txt"))?.header("Authorization") != null)
+        // A redirect elsewhere, or down to plain HTTP, gets no password.
+        assertNull(auth.authenticator.authenticate(null, challenge("https://evil.lan:5006/dav/a.txt")))
+        assertNull(auth.authenticator.authenticate(null, challenge("http://nas.local:5006/dav/a.txt")))
+        assertNull(auth.authenticator.authenticate(null, challenge("https://nas.local:443/dav/a.txt")))
     }
 
     @Test fun datesThatMakeNoSenseAreZero() {

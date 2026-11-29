@@ -38,8 +38,11 @@ class WebDavSource(
     private val basePath: String = NetPaths.normalise(NetPaths.percentDecode(location.path))
 
     private val client: OkHttpClient = run {
-        val auth = DavAuth(location.user, location.password)
+        // Sign-in answers only this location's own scheme, host and port, and a redirect never
+        // switches between HTTPS and plain HTTP, so the password can't follow a redirect elsewhere.
+        val auth = DavAuth(location.user, location.password, baseUrl)
         base.newBuilder()
+            .followSslRedirects(false)
             .authenticator(auth.authenticator)
             .addInterceptor(auth.interceptor)
             .apply {
@@ -173,7 +176,7 @@ class WebDavSource(
         if (p == "/") throw NetException("The top folder of a WebDAV location can't be deleted.")
         val e = statNow(p) ?: return@io
         client.newCall(Request.Builder().url(url(p, e.isDir)).delete().build()).execute().use { resp ->
-            if (!resp.isSuccessful && resp.code != 404) throw HttpStatusException(resp.code, "DELETE")
+            if (!completed(resp.code) && resp.code != 404) throw HttpStatusException(resp.code, "DELETE")
         }
     }
 
@@ -195,7 +198,7 @@ class WebDavSource(
         val src = statNow(path) ?: throw HttpStatusException(404, "MOVE")
         val code = move(path, target, src.isDir)
         if (code == 412) throw NetException("$newName already exists here.")
-        if (code !in 200..299) throw HttpStatusException(code, "MOVE")
+        if (!completed(code)) throw HttpStatusException(code, "MOVE")
         target
     }
 
@@ -203,11 +206,20 @@ class WebDavSource(
         if (statNow(to) != null) return@io false
         val src = statNow(from) ?: return@io false
         val code = move(from, to, src.isDir)
-        if (code == 401) throw HttpStatusException(code, "MOVE")
-        code in 200..299
+        // 207: part of the folder moved and part didn't; copying the rest over it would only make it worse.
+        if (code == 401 || code == MULTI_STATUS) throw HttpStatusException(code, "MOVE")
+        completed(code)
     }
 
     companion object {
+        private const val MULTI_STATUS = 207
+
+        /**
+         * Whether a DELETE or MOVE reply means it all happened. 207 Multi-Status is not success here:
+         * a server sends it when some items inside a folder failed (RFC 4918, 9.6.1 and 9.9.4).
+         */
+        fun completed(code: Int): Boolean = code in 200..299 && code != MULTI_STATUS
+
         private val XML = "application/xml; charset=utf-8".toMediaType()
         private const val PROPFIND_BODY = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<d:propfind xmlns:d=\"DAV:\"><d:prop><d:displayname/><d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>"

@@ -27,7 +27,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,10 +43,16 @@ import java.security.SecureRandom
  */
 class SendToPcService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // Guarded by `this`: the running server, which start is the current one, and whether it was called off.
     private var server: SendToPcServer? = null
+    private var generation = 0
+    private var stopped = false
+    private var lastStartId = 0
+    private var startJob: Job? = null
+
     private var sessions: SessionStore? = null
     private var gate: PairingGate? = null
-    private var startJob: Job? = null
     private var watchdog: Job? = null
     @Volatile private var lastActivity = System.currentTimeMillis()
     private var url: String = ""
@@ -57,6 +62,7 @@ class SendToPcService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        synchronized(this) { lastStartId = startId }
         if (intent?.action == ACTION_STOP) {
             shutDown(null)
             return START_NOT_STICKY
@@ -65,25 +71,47 @@ class SendToPcService : Service() {
         ServiceCompat.startForeground(
             this, NOTIFICATION_ID, notification(if (server != null) url else "Starting…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
         )
-        if (server == null && startJob?.isActive != true) {
-            SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.STARTING) }
-            startJob = scope.launch { start() }
+        synchronized(this) {
+            if (server == null && (startJob?.isActive != true || stopped)) {
+                generation++
+                stopped = false
+                val gen = generation
+                val previous = startJob
+                SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.STARTING) }
+                // A start that was called off may still hold the port for a moment: let it go first.
+                startJob = scope.launch {
+                    previous?.join()
+                    start(gen)
+                }
+            }
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun start() {
-        val ip = wifiAddress(this) ?: return fail("Connect to Wi-Fi first. Send to PC works only on the same Wi-Fi.")
+    /** Android 15+ allows dataSync services about 6 hours a day (shared with copies); stop cleanly when that runs out. */
+    override fun onTimeout(startId: Int, fgsType: Int) = timedOut()
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onTimeout(startId: Int) = timedOut()
+
+    private fun timedOut() {
+        shutDown("Android allows background transfers only a few hours a day, so Send to PC stopped. Start it again later.")
+        // Whatever start may be on its way, the time is up.
+        stopSelf()
+    }
+
+    private suspend fun start(gen: Int) {
+        val ip = wifiAddress(this) ?: return fail(gen, "Connect to Wi-Fi first. Send to PC works only on the same Wi-Fi.")
         val identity = try {
             ServerIdentities.load(this)
         } catch (e: Exception) {
-            return fail("Couldn't set up encryption on this phone, so Send to PC didn't start.")
+            return fail(gen, "Couldn't set up encryption on this phone, so Send to PC didn't start.")
         }
         val settings = runCatching { SettingsStore.get(this) }.getOrNull()
         val code = PairingGate.newCode(SecureRandom())
         val gate = PairingGate(code).also { this.gate = it }
         val sessions = SessionStore().also { this.sessions = it }
-        val host = ip.hostAddress ?: return fail("Connect to Wi-Fi first. Send to PC works only on the same Wi-Fi.")
+        val host = ip.hostAddress ?: return fail(gen, "Connect to Wi-Fi first. Send to PC works only on the same Wi-Fi.")
         val root = File(Volumes.internalRoot())
         val srv = SendToPcServer(
             hostAddress = host,
@@ -100,9 +128,10 @@ class SendToPcService : Service() {
             srv.makeSecure(identity.sslContext().serverSocketFactory, null)
             srv.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
         } catch (e: BindException) {
-            return fail("Port $PORT is busy on this phone. Try again in a moment.")
+            return fail(gen, "Port $PORT is busy on this phone. Try again in a moment.")
         } catch (e: Exception) {
             return fail(
+                gen,
                 if (e.message.orEmpty().contains("EPERM") || e.message.orEmpty().contains("EACCES")) {
                     "Files isn't allowed to use the local network. Allow \"Nearby devices\" for Files in Settings."
                 } else {
@@ -110,30 +139,35 @@ class SendToPcService : Service() {
                 },
             )
         }
-        if (!currentCoroutineContext().isActive) {
-            // The screen left while this was starting.
-            runCatching { srv.stop() }
-            return
-        }
-        server = srv
-        url = "https://$host:$PORT"
-        lastActivity = System.currentTimeMillis()
-        SendToPc.controls = controls
-        SendToPc.set {
-            SendToPcUi(phase = SendToPcUi.Phase.ON, url = url, code = code, fingerprint = identity.fingerprint)
-        }
-        notify(null)
-        watchWifi(ip)
-        watchdog = scope.launch {
-            while (isActive) {
-                delay(30_000)
-                val busy = synchronized(transfers) { transfers.values.any { it != null } }
-                if (!busy && System.currentTimeMillis() - lastActivity > IDLE_MS) {
-                    shutDown("Stopped after 10 minutes with nothing sent.")
-                    break
+        // Under the same lock as stopping: a Stop, the screen leaving or onDestroy either comes first
+        // and this server is shut again, or comes after and finds it to shut.
+        val kept = synchronized(this) {
+            if (gen != generation || stopped) {
+                false
+            } else {
+                server = srv
+                url = "https://$host:$PORT"
+                lastActivity = System.currentTimeMillis()
+                SendToPc.controls = controls
+                SendToPc.set {
+                    SendToPcUi(phase = SendToPcUi.Phase.ON, url = url, code = code, fingerprint = identity.fingerprint)
                 }
+                notify(null)
+                watchWifi(ip)
+                watchdog = scope.launch {
+                    while (isActive) {
+                        delay(30_000)
+                        val busy = synchronized(transfers) { transfers.values.any { it != null } }
+                        if (!busy && System.currentTimeMillis() - lastActivity > IDLE_MS) {
+                            shutDown("Stopped after 10 minutes with nothing sent.")
+                            break
+                        }
+                    }
+                }
+                true
             }
         }
+        if (!kept) runCatching { srv.stop() }
     }
 
     private val events = object : SendToPcEvents {
@@ -214,18 +248,16 @@ class SendToPcService : Service() {
         }
     }
 
-    private fun fail(message: String) {
-        SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.OFF, message = message) }
-        stopEverything()
-    }
-
-    private fun shutDown(message: String?) {
-        SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.OFF, message = message) }
-        stopEverything()
+    /** A start that couldn't finish; ignored when a newer start has taken over meanwhile. */
+    @Synchronized
+    private fun fail(gen: Int, message: String) {
+        if (gen == generation) shutDown(message)
     }
 
     @Synchronized
-    private fun stopEverything() {
+    private fun shutDown(message: String?) {
+        stopped = true
+        SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.OFF, message = message) }
         SendToPc.controls = null
         server?.let { s -> runCatching { s.stop() } }
         server = null
@@ -233,19 +265,26 @@ class SendToPcService : Service() {
         networkCallback = null
         watchdog?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Only if no start arrived since: stopping a service that was just asked to start in the
+        // foreground, before it could, crashes the app.
+        stopSelf(lastStartId)
     }
 
     override fun onDestroy() {
-        startJob?.cancel()
-        if (server != null || SendToPc.state.value.phase != SendToPcUi.Phase.OFF) {
-            val keep = SendToPc.state.value.message
-            SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.OFF, message = keep) }
+        synchronized(this) {
+            stopped = true
+            generation++ // a start still under way is now out of date and shuts its own server
+            startJob?.cancel()
+            if (server != null || SendToPc.state.value.phase != SendToPcUi.Phase.OFF) {
+                val keep = SendToPc.state.value.message
+                SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.OFF, message = keep) }
+            }
+            SendToPc.controls = null
+            server?.let { runCatching { it.stop() } }
+            server = null
+            networkCallback?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
+            networkCallback = null
         }
-        SendToPc.controls = null
-        server?.let { runCatching { it.stop() } }
-        server = null
-        networkCallback?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         scope.cancel()
         super.onDestroy()
     }
@@ -288,12 +327,25 @@ class SendToPcService : Service() {
         const val ACTION_STOP = "com.iwankurnia.files.sendtopc.STOP"
 
         fun start(context: Context) {
-            SendToPc.clearMessage()
-            ContextCompat.startForegroundService(context, Intent(context, SendToPcService::class.java).setAction(ACTION_START))
+            // Starting from this moment, so that leaving the screen straight away stops it too.
+            SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.STARTING) }
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, SendToPcService::class.java).setAction(ACTION_START))
+            } catch (e: RuntimeException) {
+                SendToPc.set { SendToPcUi(phase = SendToPcUi.Phase.OFF, message = "Send to PC couldn't start. Try again in a moment.") }
+            }
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, SendToPcService::class.java))
+            if (SendToPc.state.value.phase == SendToPcUi.Phase.OFF) return
+            // Through onStartCommand, so it lands after a start still on its way: stopService() before
+            // the service reached startForeground() would crash the app.
+            try {
+                context.startService(Intent(context, SendToPcService::class.java).setAction(ACTION_STOP))
+            } catch (e: IllegalStateException) {
+                // Refused from the background only when the service isn't running.
+                context.stopService(Intent(context, SendToPcService::class.java))
+            }
         }
 
         /** This phone's IPv4 address on Wi-Fi (or Ethernet), or null when it isn't on one. */
@@ -304,6 +356,8 @@ class SendToPcService : Service() {
             for (n in networks) {
                 val caps = cm.getNetworkCapabilities(n) ?: continue
                 if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue
+                // A VPN reports the Wi-Fi under it as its transport too: its address isn't one the PC can reach.
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) continue
                 val lp = cm.getLinkProperties(n) ?: continue
                 lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.let { return it as Inet4Address }
             }

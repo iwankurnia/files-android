@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.ui.BottomBarPadding
@@ -97,7 +98,7 @@ fun AddLocationScreen(nav: NavController, editId: String?, host: String?, kind: 
                 .padding(bottom = BottomBarPadding + 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CloseButton({ nav.popBackStack() }, description = "Cancel")
+            CloseButton(dropUnlessResumed { nav.popBackStack() }, description = "Cancel")
             ScreenTitle(vm.title, large = false)
 
             Segmented(
@@ -162,7 +163,7 @@ fun AddLocationScreen(nav: NavController, editId: String?, host: String?, kind: 
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
                     Text("Testing…", fontSize = 14.sp)
                 }
-                else -> vm.outcome?.let { o -> OutcomeCard(o, onTrust = vm::trustCertificate) }
+                else -> vm.outcome?.let { o -> OutcomeCard(o, onTrust = vm::trustCertificate, onTrustKey = vm::trustHostKey) }
             }
 
             if (vm.isEdit) {
@@ -300,7 +301,7 @@ private fun StatusCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun OutcomeCard(o: TestOutcome, onTrust: (String) -> Unit) {
+private fun OutcomeCard(o: TestOutcome, onTrust: (String) -> Unit, onTrustKey: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
     when (o) {
         is TestOutcome.Ok -> Row(
@@ -312,12 +313,29 @@ private fun OutcomeCard(o: TestOutcome, onTrust: (String) -> Unit) {
                 Text(o.message, fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurface)
                 o.hostKey?.let { key ->
                     Text(
-                        if (o.keyChanged) "Server key ${HostKeyDecision.short(key)}. This isn't the key saved before: save only if you replaced or reinstalled the server."
-                        else "Server key ${HostKeyDecision.short(key)} — saved when you tap Save.",
-                        fontSize = 13.sp, lineHeight = 18.sp, color = if (o.keyChanged) cs.error else cs.onSurfaceVariant,
+                        "Server key ${HostKeyDecision.short(key)} — saved when you tap Save.",
+                        fontSize = 13.sp, lineHeight = 18.sp, color = cs.onSurfaceVariant,
                     )
                 }
             }
+        }
+        is TestOutcome.HostKeyChanged -> Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.errorContainer).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.ErrorOutline, null, tint = cs.onErrorContainer, modifier = Modifier.size(20.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("The server's identity changed", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = cs.onErrorContainer)
+                    Text(
+                        "It shows the key ${HostKeyDecision.short(o.presented)}, not the ${HostKeyDecision.short(o.saved)} saved before. " +
+                            "If you didn't reinstall or replace it, someone may be pretending to be it. Files stopped before signing in, " +
+                            "so your password and key weren't sent.",
+                        fontSize = 14.sp, lineHeight = 20.sp, color = cs.onErrorContainer,
+                    )
+                }
+            }
+            PillButton("Trust new key", onClick = { onTrustKey(o.presented) })
         }
         is TestOutcome.UntrustedCertificate -> Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainer).padding(16.dp),
