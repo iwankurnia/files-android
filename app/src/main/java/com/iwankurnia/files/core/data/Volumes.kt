@@ -39,7 +39,8 @@ object Volumes {
             }
             val stat = runCatching { StatFs(dir.absolutePath) }.getOrNull()
             out += Volume(
-                id = v.uuid ?: "primary",
+                // A drive with no filesystem UUID falls back to its path, so no two volumes share an id.
+                id = v.uuid ?: dir.absolutePath,
                 label = when (kind) { VolumeKind.INTERNAL -> "Phone"; VolumeKind.SD -> "SD card"; VolumeKind.USB -> "USB drive" },
                 description = if (kind == VolumeKind.INTERNAL) "" else desc.replace(Regex("(?i)\\s*(usb drive|sd card|usb)\\s*"), " ").trim(),
                 path = dir.absolutePath,

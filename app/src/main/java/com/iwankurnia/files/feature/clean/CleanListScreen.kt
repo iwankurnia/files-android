@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.model.encode
 import com.iwankurnia.files.core.ui.BackButton
@@ -63,7 +64,7 @@ fun CleanListScreen(nav: NavController, rule: String) {
     val parsed = CleanRule.parse(rule)?.takeIf { it in CleanRule.LISTS }
     if (parsed == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(WindowInsets.statusBars.asPaddingValues()).padding(12.dp)) {
-            BackButton(onClick = { nav.popBackStack() })
+            BackButton(onClick = dropUnlessResumed { nav.popBackStack() })
             EmptyState("This list can't be opened.", Modifier.align(Alignment.Center))
         }
         return
@@ -92,7 +93,7 @@ private fun RuleList(nav: NavController, rule: CleanRule) {
         ) {
             item(key = "top") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-                    BackButton(onClick = { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
+                    BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
                     if (files.isNotEmpty()) {
                         val all = files.all { it.path in selected }
                         PillButton(

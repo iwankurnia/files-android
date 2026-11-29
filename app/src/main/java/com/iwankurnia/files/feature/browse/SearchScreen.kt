@@ -75,6 +75,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.model.encode
@@ -105,6 +106,7 @@ fun SearchScreen(nav: NavController) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
+    val back = dropUnlessResumed { keyboard?.hide(); nav.popBackStack() }
     // Keyboard up on first open only, not when coming back from a result.
     var focusedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -123,7 +125,7 @@ fun SearchScreen(nav: NavController) {
         SearchField(
             query = vm.query,
             onQuery = vm::onQuery,
-            onBack = { keyboard?.hide(); nav.popBackStack() },
+            onBack = back,
             onSearch = { keyboard?.hide() },
             focus = focus,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),

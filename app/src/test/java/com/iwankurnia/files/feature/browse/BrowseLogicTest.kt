@@ -27,6 +27,28 @@ class BrowseLogicTest {
         assert(NaturalOrder.compare("file007", "file7") != 0)
     }
 
+    @Test fun naturalOrderStaysConsistentWithOtherScriptsDigits() {
+        // Full-width and Arabic-Indic digits used to count as digits, which made a cycle:
+        // "10" < "é" < "١" (by character) but "١" < "10" (one digit against two).
+        val names = listOf(
+            "10", "é", "١", "9", "a2", "a10", "a١", "a２", "IMG_２.jpg", "IMG_10.jpg",
+            "file٣", "file3", "１０", "x", "X1", "x01", "x١٠",
+        )
+        for (a in names) for (b in names) {
+            assertEquals("$a vs $b", Integer.signum(NaturalOrder.compare(a, b)), -Integer.signum(NaturalOrder.compare(b, a)))
+            for (c in names) {
+                if (NaturalOrder.compare(a, b) <= 0 && NaturalOrder.compare(b, c) <= 0) {
+                    assert(NaturalOrder.compare(a, c) <= 0) { "$a <= $b <= $c but $a > $c" }
+                }
+            }
+        }
+        assert(NaturalOrder.compare("10", "١") < 0)
+        // ASCII numbers still sort as numbers; a long mixed list sorts without breaking TimSort.
+        assertEquals(listOf("a2", "a10"), listOf("a10", "a2").sortedWith(NaturalOrder))
+        val many = (0 until 400).map { i -> names[i % names.size] + i }.shuffled(java.util.Random(3))
+        java.util.Collections.sort(many.toMutableList(), NaturalOrder)
+    }
+
     @Test fun foldersFirstThenByName() {
         val list = listOf(file("b.txt"), dir("Music"), file("a.txt"), dir("Download"))
         assertEquals(listOf("Download", "Music", "a.txt", "b.txt"), sortEntries(list, SortKey.NAME, true, true).map { it.name })

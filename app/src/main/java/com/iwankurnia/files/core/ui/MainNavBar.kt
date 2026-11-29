@@ -42,6 +42,7 @@ enum class MainTab(val label: String) { HOME("Home"), BROWSE("Browse"), CLEAN("C
  * Iwan's rule: the tab pill sits in the TRUE centre of the screen; the round buttons hang on the
  * edges and never push it sideways. So this is a full-width Box, not a Row.
  * [leadingIcon]/[onLeading] default to Send to PC; Browse passes "New folder" instead.
+ * [onReselect] runs when the current tab is tapped (Category uses it to go back to Home).
  */
 @Composable
 fun MainNavBar(
@@ -51,6 +52,7 @@ fun MainNavBar(
     leadingIcon: ImageVector = Icons.Rounded.Laptop,
     leadingDescription: String = "Send to PC",
     onLeading: (() -> Unit)? = null,
+    onReselect: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     Box(
@@ -72,7 +74,7 @@ fun MainNavBar(
             MainTab.entries.forEach { tab ->
                 val on = tab == current
                 Surface(
-                    onClick = { if (!on) goTab(nav, tab) },
+                    onClick = { if (!on) goTab(nav, tab) else onReselect?.invoke() },
                     shape = CircleShape,
                     color = if (on) cs.primaryContainer else Color.Transparent,
                     contentColor = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant,

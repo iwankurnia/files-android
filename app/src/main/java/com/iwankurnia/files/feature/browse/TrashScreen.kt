@@ -2,6 +2,7 @@ package com.iwankurnia.files.feature.browse
 
 import android.app.Application
 import android.content.IntentSender
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -66,6 +68,7 @@ import com.iwankurnia.files.feature.browse.ops.TrashText
 import com.iwankurnia.files.feature.browse.ops.TrashedItem
 import com.iwankurnia.files.feature.browse.ops.groupItem
 import com.iwankurnia.files.feature.browse.ops.rememberIntentSenderLauncher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,6 +90,11 @@ fun TrashScreen(nav: NavController) {
         vm.request = null
         launchSystem(sender)
     }
+    LaunchedEffect(vm.message) {
+        val m = vm.message ?: return@LaunchedEffect
+        Toast.makeText(context, m, Toast.LENGTH_LONG).show()
+        vm.message = null
+    }
 
     val now = remember(vm.items) { System.currentTimeMillis() }
     val items = vm.items
@@ -101,7 +109,7 @@ fun TrashScreen(nav: NavController) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
         ) {
             item(key = "back") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { BackButton(onClick = { nav.popBackStack() }) }
+                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { BackButton(onClick = dropUnlessResumed { nav.popBackStack() }) }
             }
             item(key = "title") {
                 val summary = when {
@@ -211,6 +219,9 @@ private class TrashVm(app: Application) : AndroidViewModel(app) {
     /** A system confirmation to launch; the screen clears it when it does. */
     var request by mutableStateOf<IntentSender?>(null)
 
+    /** Why a restore or empty failed; shown once (the reload after it would wipe [error]). */
+    var message by mutableStateOf<String?>(null)
+
     fun load() {
         viewModelScope.launch {
             loading = true
@@ -252,8 +263,10 @@ private class TrashVm(app: Application) : AndroidViewModel(app) {
             try {
                 val changed = withContext(Dispatchers.IO) { block() }
                 if (changed) FileOps.notifyChanged()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = e.message ?: "That didn't work. Try again."
+                message = e.message ?: "That didn't work. Try again."
             } finally {
                 busy = false
                 load()

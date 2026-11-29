@@ -9,6 +9,10 @@ import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
 import com.iwankurnia.files.core.model.NetLoc
 import com.iwankurnia.files.core.model.encode
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -235,6 +239,108 @@ class CopyEngineTest {
         assertTrue(File(src, "a/sub/y.bin").exists())
         assertEquals("bee", File(nasRoot, "b.txt").readText())
         assertEquals(1, e.problems.size)
+    }
+
+    /** A source that drops everything after the first 10 bytes it is asked to write. */
+    private fun lossy(inner: FileSource): FileSource = object : FileSource by inner {
+        override suspend fun openWrite(path: String, append: Boolean): OutputStream {
+            val real = inner.openWrite(path, append)
+            return object : OutputStream() {
+                var n = 0L
+                override fun write(b: Int) { if (n++ < 10) real.write(b) }
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    val keep = (10 - n).coerceIn(0, len.toLong()).toInt()
+                    if (keep > 0) real.write(b, off, keep)
+                    n += len
+                }
+                override fun close() = real.close()
+            }
+        }
+    }
+
+    @Test fun replaceKeepsTheOldFileWhenTheCopyFails() = runBlocking {
+        val replaced = mutableListOf<FileEntry>()
+
+        // A copy on the phone that comes out short.
+        File(dest, "y.bin").writeText("old y")
+        val phone = lossy(LocalFileSource)
+        val onPhone = CopyEngine(sourceOf = { phone }, replaceExisting = { old -> replaced += old; LocalFileSource.delete(old.loc.path) })
+        onPhone.run(listOf(local(File(src, "a/sub/y.bin"))), local(dest), move = false, defaultResolution = Resolution.REPLACE)
+        // The old file was never handed over, and nothing half-written is left.
+        assertEquals("old y", File(dest, "y.bin").readText())
+        assertEquals(listOf("y.bin"), dest.list()!!.toList())
+        assertEquals(1, onPhone.problems.size)
+
+        // A move to the network that comes out short: the original stays too.
+        File(nasRoot, "y.bin").writeText("old y")
+        val lossyNas = lossy(nas)
+        val toNas = CopyEngine(
+            sourceOf = { if (it is NetLoc) lossyNas else LocalFileSource },
+            replaceExisting = { old -> replaced += old; nas.delete(old.loc.path) },
+        )
+        toNas.run(listOf(local(File(src, "a/sub/y.bin"))), NetLoc("nas", "/"), move = true, defaultResolution = Resolution.REPLACE)
+        assertEquals("old y", File(nasRoot, "y.bin").readText())
+        assertEquals(listOf("y.bin"), nasRoot.list()!!.toList())
+        assertArrayEquals(big, File(src, "a/sub/y.bin").readBytes())
+        assertEquals(1, toNas.problems.size)
+
+        assertTrue(replaced.isEmpty())
+    }
+
+    @Test fun replaceOnTheSameDriveHandsTheOldFileOverOnlyOnceTheNewOneIsThere() = runBlocking {
+        File(dest, "b.txt").writeText("old")
+        val seenWhenReplacing = mutableListOf<List<String>>()
+        val e = CopyEngine(
+            sourceOf = ::sourceOf,
+            replaceExisting = { old -> seenWhenReplacing += dest.list()!!.sorted(); LocalFileSource.delete(old.loc.path) },
+        )
+        e.run(listOf(local(File(src, "b.txt"))), local(dest), move = true, defaultResolution = Resolution.REPLACE)
+        // The newcomer was already beside the old file, under a hidden temp name.
+        assertEquals(listOf(listOf(".b.txt.part", "b.txt")), seenWhenReplacing)
+        assertEquals("bee", File(dest, "b.txt").readText())
+        assertEquals(listOf("b.txt"), dest.list()!!.toList())
+        assertFalse(File(src, "b.txt").exists())
+        assertTrue(e.problems.isEmpty())
+    }
+
+    @Test fun refusedReplaceOnTheSameDrivePutsTheOriginalBack() = runBlocking {
+        File(dest, "b.txt").writeText("old")
+        val e = engine(refuseReplace = true)
+        e.run(listOf(local(File(src, "b.txt"))), local(dest), move = true, defaultResolution = Resolution.REPLACE)
+        assertEquals("old", File(dest, "b.txt").readText())
+        assertEquals("bee", File(src, "b.txt").readText())
+        assertEquals(listOf("b.txt"), dest.list()!!.toList())
+        assertEquals(1, e.skipped)
+    }
+
+    @Test fun aFileThatHappensToHaveTheTempNameIsLeftAlone() = runBlocking {
+        File(dest, ".b.txt.part").writeText("mine")
+        engine().run(listOf(local(File(src, "b.txt"))), local(dest), move = false)
+        assertEquals("mine", File(dest, ".b.txt.part").readText())
+        assertEquals("bee", File(dest, "b.txt").readText())
+        assertEquals(listOf(".b.txt.part", "b.txt"), dest.list()!!.sorted())
+    }
+
+    @Test fun cancellingTheCoroutineLeavesNoPartialUnderTheRealName() {
+        runBlocking {
+            lateinit var job: Job
+            val e = CopyEngine(
+                sourceOf = ::sourceOf,
+                replaceExisting = {},
+                // Stopped mid-file, the way FileOpService's timeout or onDestroy cancels it.
+                onProgress = { done, _ -> if (done >= 100_000) job.cancel() },
+                bufferSize = 64 * 1024,
+            )
+            job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                e.run(listOf(local(File(src, "a/sub/y.bin"))), local(dest), move = false)
+            }
+            job.start()
+            job.join()
+            assertTrue(job.isCancelled)
+        }
+        assertFalse(File(dest, "y.bin").exists())
+        assertEquals(emptyList<String>(), dest.list()!!.toList())
+        assertArrayEquals(big, File(src, "a/sub/y.bin").readBytes())
     }
 
     @Test fun insideChecks() {

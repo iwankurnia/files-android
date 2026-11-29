@@ -7,14 +7,19 @@ import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
 import com.iwankurnia.files.core.model.NetLoc
 import com.iwankurnia.files.core.model.encode
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
 /** Thrown when the person cancels an operation; the engine has already removed the partial file. */
 class OpCancelledException : Exception("Cancelled.")
+
+/** The old file couldn't be handed to replaceExisting, so it stays and the newcomer was dropped. */
+private class KeptOldException(val text: String) : Exception(text)
 
 /**
  * Copies and moves between any two sources (phone ↔ phone, phone ↔ network, network ↔ network).
@@ -24,9 +29,13 @@ class OpCancelledException : Exception("Cancelled.")
  * - Totals the bytes first, then streams each file with a [bufferSize] buffer.
  * - A move inside one source tries [FileSource.moveWithin] (a rename); otherwise, and across
  *   sources, it copies, checks the size and only then deletes the original.
+ * - A file is written under a hidden temp name in the destination (".name.part"), its size is
+ *   checked, and only then is it renamed to its real name, so a copy that fails or is stopped
+ *   never leaves a half-written file that looks complete.
  * - A clash at the top level follows its [Resolution]. REPLACE hands the old item to
- *   [replaceExisting] (Trash or delete); two folders merge, file by file. A folder and a file with
- *   the same name never replace each other: the newcomer is kept as "name (1)" instead.
+ *   [replaceExisting] (Trash or delete) only once the new copy is complete next to it; two folders
+ *   merge, file by file. A folder and a file with the same name never replace each other: the
+ *   newcomer is kept as "name (1)" instead.
  * - Copying into the folder an item already lives in keeps both ("a (1).txt").
  * - One failing item doesn't stop the others; its problem is collected in [problems].
  */
@@ -124,24 +133,20 @@ class CopyEngine(
             resolution == Resolution.KEEP_BOTH -> transferTop(top, destDir.child(uniqueName(destDir, top)), merge = false)
             top.isDir && existing.isDir -> transferTop(top, target, merge = true)
             top.isDir != existing.isDir -> transferTop(top, destDir.child(uniqueName(destDir, top)), merge = false)
-            else -> {
-                try {
-                    replaceExisting(existing)
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    problems += "Kept the old ${existing.name}: ${friendlyReason(e)}"
-                    skip(top)
-                    return
-                }
-                transferTop(top, target, merge = false)
+            else -> try {
+                transferTop(top, target, merge = false, replacing = existing)
+            } catch (e: KeptOldException) {
+                // Its bytes were counted while it was copied.
+                problems += e.text
+                skipped++
             }
         }
     }
 
-    private suspend fun transferTop(top: FileEntry, target: Loc, merge: Boolean) {
+    private suspend fun transferTop(top: FileEntry, target: Loc, merge: Boolean, replacing: FileEntry? = null) {
         // Listed before the work so a half-finished item still gets scanned (a missing path just drops out).
         created += target
-        val tookOriginal = transfer(top, target, merge)
+        val tookOriginal = transfer(top, target, merge, replacing)
         if (move && tookOriginal) removed += top.loc
         finishedItems++
     }
@@ -153,21 +158,21 @@ class CopyEngine(
 
     /**
      * Copies or moves [src] to [target]. Returns true when the original is gone afterwards (moves),
-     * false when something stayed behind (a merge that kept an old file, say).
+     * false when something stayed behind (a merge that kept an old file, say). [replacing] is the
+     * file already at [target] that the new one replaces.
      */
-    private suspend fun transfer(src: FileEntry, target: Loc, merge: Boolean): Boolean {
+    private suspend fun transfer(src: FileEntry, target: Loc, merge: Boolean, replacing: FileEntry? = null): Boolean {
         checkCancel()
         val srcSource = sourceOf(src.loc)
         val dstSource = sourceOf(target)
-        if (move && !merge && sameSource(src.loc, target) && dstSource.stat(target.path) == null) {
+        if (replacing == null && move && !merge && sameSource(src.loc, target) && dstSource.stat(target.path) == null) {
             if (srcSource.moveWithin(src.loc.path, target.path)) {
                 addDone(sizeOf(src))
                 return true
             }
         }
         if (!src.isDir) {
-            copyFile(src, srcSource, target, dstSource)
-            if (move) srcSource.delete(src.loc.path)
+            placeFile(src, srcSource, target, dstSource, replacing)
             return true
         }
 
@@ -183,19 +188,11 @@ class CopyEngine(
                         child.isDir && ex.isDir -> allGone = transfer(child, childTarget, merge = true) && allGone
                         child.isDir != ex.isDir -> allGone = transfer(child, target.child(uniqueName(target, child)), merge = false) && allGone
                         else -> {
-                            val replaced = try {
-                                replaceExisting(ex)
-                                true
-                            } catch (e: Exception) {
-                                if (e is kotlinx.coroutines.CancellationException) throw e
-                                problems += "Kept the old ${ex.name}: ${friendlyReason(e)}"
+                            allGone = try {
+                                transfer(child, childTarget, merge = false, replacing = ex) && allGone
+                            } catch (e: KeptOldException) {
+                                problems += e.text
                                 false
-                            }
-                            if (replaced) {
-                                allGone = transfer(child, childTarget, merge = false) && allGone
-                            } else {
-                                addDone(sizeOf(child))
-                                allGone = false
                             }
                         }
                     }
@@ -215,6 +212,56 @@ class CopyEngine(
         return allGone
     }
 
+    /**
+     * Puts one file at [target] without ever leaving a half-written file under its real name: the
+     * bytes go to a hidden temp name next to it and are size-checked, then [replacing] (the old
+     * file, if any) is handed to [replaceExisting], and only then is the temp renamed to the real
+     * name through [FileSource.rename], which works on every backend. A move deletes the original
+     * after that. If anything fails or the work is stopped, the temp is removed (or, for a rename
+     * within one source, put back) and the old file is still there.
+     */
+    private suspend fun placeFile(src: FileEntry, srcSource: FileSource, target: Loc, dstSource: FileSource, replacing: FileEntry?) {
+        val dir = target.parent() ?: throw IOException("there's no folder to put it in")
+        val temp = dir.child(tempName(dir, dstSource, target.name))
+        // Replacing within one source: a rename to the temp name is enough, nothing to copy.
+        val renamed = replacing != null && move && sameSource(src.loc, target) && srcSource.moveWithin(src.loc.path, temp.path)
+        if (renamed) addDone(src.size) else copyFile(src, srcSource, temp, dstSource)
+        var placed = false
+        try {
+            if (replacing != null) {
+                try {
+                    replaceExisting(replacing)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw KeptOldException("Kept the old ${replacing.name}: ${friendlyReason(e)}")
+                }
+            }
+            dstSource.rename(temp.path, target.name)
+            placed = true
+        } finally {
+            if (!placed) {
+                withContext(NonCancellable) {
+                    runCatching { if (renamed) srcSource.moveWithin(temp.path, src.loc.path) else dstSource.delete(temp.path) }
+                }
+            }
+        }
+        if (move && !renamed) srcSource.delete(src.loc.path)
+    }
+
+    /** A hidden name that is free in [dir] for a file on its way to [name]: ".name.part", ".name.1.part"… */
+    private suspend fun tempName(dir: Loc, source: FileSource, name: String): String {
+        // Names are at most 255 bytes; a long one gets a short temp name instead.
+        val base = if (name.toByteArray(Charsets.UTF_8).size <= 240) ".$name" else ".files-copy"
+        var n = 0
+        while (true) {
+            val candidate = if (n == 0) "$base.part" else "$base.$n.part"
+            if (source.stat(dir.child(candidate).path) == null) return candidate
+            n++
+        }
+    }
+
+    /** Streams [src] to [target] and checks the size; on any failure, or when stopped, [target] is removed. */
     private suspend fun copyFile(src: FileEntry, srcSource: FileSource, target: Loc, dstSource: FileSource) {
         var ok = false
         var copied = 0L
@@ -241,7 +288,8 @@ class CopyEngine(
             if (target is LocalLoc && src.modified > 0) runCatching { File(target.path).setLastModified(src.modified) }
             ok = true
         } finally {
-            if (!ok) runCatching { dstSource.delete(target.path) }
+            // NonCancellable: a cancelled coroutine (service timeout, process scope ended) must still clean up.
+            if (!ok) withContext(NonCancellable) { runCatching { dstSource.delete(target.path) } }
         }
     }
 

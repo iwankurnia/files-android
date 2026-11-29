@@ -22,6 +22,7 @@ import com.iwankurnia.files.core.ui.itemsLabel
 import com.iwankurnia.files.feature.browse.Root
 import com.iwankurnia.files.feature.browse.data.MediaQueries
 import com.iwankurnia.files.feature.browse.folderTrail
+import com.iwankurnia.files.feature.browse.ops.FileOps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -79,6 +81,9 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             volumes = withContext(Dispatchers.IO) { runCatching { Volumes.list(getApplication()) }.getOrDefault(emptyList()) }
         }
+        // Trashed, renamed or moved files: search again so the list doesn't show what is gone.
+        // A short wait lets Android's index catch up with the change.
+        viewModelScope.launch { FileOps.changes.drop(1).collect { schedule(CHANGE_DELAY_MS) } }
     }
 
     fun onQuery(q: String) {
@@ -260,5 +265,6 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         const val MAX_DEPTH = 8
         const val MAX_FOLDERS = 2_000
         const val WALK_MILLIS = 30_000L
+        const val CHANGE_DELAY_MS = 400L
     }
 }

@@ -108,7 +108,7 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
             coroutineScope {
                 launch { rule(CleanRule.TRASH) { val (b, n) = scanner.trash(); RuleState.ofTrash(b, n) } }
 
-                val volumes = scanner.volumes()
+                val volumes = withContext(Dispatchers.IO) { scanner.volumes() }
                 val internal = volumes.firstOrNull { it.kind == VolumeKind.INTERNAL }
                 _state.update { s ->
                     s.copy(
@@ -175,6 +175,19 @@ class CleanViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleDup(group: DupGroup, path: String) {
         dupMarks = DuplicateMarks.toggle(group, dupMarks, path)
+    }
+
+    /**
+     * Of the marked copies in [paths], those still safe to clear, checked on disk right before
+     * clearing (see [DuplicateMarks.safeToClear]). The check may be old: a kept copy may have gone
+     * to the vault or been deleted in Gallery since. When some are left out, a new check starts.
+     */
+    suspend fun safeToClear(paths: List<String>): List<String> {
+        val groups = _state.value[CleanRule.DUPLICATES].groups
+        val wanted = paths.toSet()
+        val safe = withContext(Dispatchers.IO) { DuplicateMarks.safeToClear(groups, wanted, DuplicateMarks::unchangedOnDisk) }
+        if (safe.size < wanted.size) scan()
+        return safe
     }
 
     /** "Keep oldest of each". */

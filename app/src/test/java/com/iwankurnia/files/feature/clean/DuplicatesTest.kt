@@ -16,6 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.file.Files
 import kotlin.random.Random
 
 /** Duplicates: size, then first+last 64 KB, then every byte, on real temp files; and the keep/mark rules. */
@@ -99,6 +100,22 @@ class DuplicatesTest {
     @Test fun samePathListedTwiceIsNotADuplicateOfItself() = runBlocking {
         val a = write("a.bin", big)
         assertTrue(DuplicateFinder.find(listOf(a, a.copy())).isEmpty())
+    }
+
+    @Test fun oneFileUnderTwoSpellingsIsNotADuplicateOfItself() = runBlocking {
+        val a = write("a.bin", big)
+        // Two index rows for one file on disk: another spelling of its path, and a hard link.
+        val spelled = a.copy(path = dir.absolutePath + "/./a.bin")
+        val linkFile = File(dir, "link.bin")
+        Files.createLink(linkFile.toPath(), File(a.path).toPath())
+        val link = FoundFile(linkFile.absolutePath, a.size, a.modified)
+        assertTrue(DuplicateFinder.find(listOf(a, spelled, link)).isEmpty())
+        // A real second copy still makes a group, with the file counted once.
+        val c = write("c.bin", big)
+        val groups = DuplicateFinder.find(listOf(a, spelled, link, c))
+        assertEquals(1, groups.size)
+        assertEquals(2, groups[0].files.size)
+        assertTrue(groups[0].files.any { it.path == c.path })
     }
 
     @Test fun biggestSavingComesFirst() = runBlocking {
@@ -195,6 +212,28 @@ class DuplicatesTest {
         val marks = setOf("/s/b", "/s/y")
         assertEquals(listOf("/s/b", "/s/y"), DuplicateMarks.marked(listOf(g, h), marks).map { it.path })
         assertFalse(DuplicateMarks.canToggle(g, marks, "/s/y"))
+    }
+
+    @Test fun clearingFromAnOldCheckNeverTakesTheLastCopy() {
+        val marks = setOf("/s/b", "/s/c", "/s/y")
+        // Everything as the check saw it: all marked copies may go.
+        assertEquals(listOf("/s/b", "/s/c", "/s/y"), DuplicateMarks.safeToClear(listOf(g, h), marks) { true })
+        // The kept copy of g went (to the vault, say): g's copies stay, h's still go.
+        assertEquals(listOf("/s/y"), DuplicateMarks.safeToClear(listOf(g, h), marks) { it.path != "/s/a" })
+        // A marked copy that changed since the check is no longer known to be a copy: it stays.
+        assertEquals(listOf("/s/c", "/s/y"), DuplicateMarks.safeToClear(listOf(g, h), marks) { it.path != "/s/b" })
+        // Paths in no group are never cleared.
+        assertEquals(emptyList<String>(), DuplicateMarks.safeToClear(listOf(g), setOf("/s/zzz")) { true })
+    }
+
+    @Test fun unchangedOnDiskChecksPresenceSizeAndDate() {
+        val f = File(dir, "u.bin").apply { writeBytes(big) }
+        val seen = FoundFile(f.absolutePath, big.size.toLong(), f.lastModified() / 1000 * 1000) // the index keeps seconds
+        assertTrue(DuplicateMarks.unchangedOnDisk(seen))
+        assertFalse(DuplicateMarks.unchangedOnDisk(seen.copy(size = seen.size + 1)))
+        assertFalse(DuplicateMarks.unchangedOnDisk(seen.copy(modified = seen.modified - 60_000)))
+        f.delete()
+        assertFalse(DuplicateMarks.unchangedOnDisk(seen))
     }
 
     @Test fun reconcileKeepsChoicesForKnownGroupsAndDefaultsNewOnes() {

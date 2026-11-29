@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.iwankurnia.files.core.ui.BackButton
 import com.iwankurnia.files.core.ui.BottomScrim
@@ -67,7 +68,8 @@ fun DuplicatesScreen(nav: NavController) {
     val rule = s[CleanRule.DUPLICATES]
     val groups = rule.groups
     val marks = vm.dupMarks
-    val clear = rememberClearHandle { paths -> if (paths.isNotEmpty()) vm.cleared(paths) }
+    // Each group is checked on disk again right before clearing: one copy must really still stay.
+    val clear = rememberClearHandle(verify = vm::safeToClear) { paths -> if (paths.isNotEmpty()) vm.cleared(paths) }
 
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -79,7 +81,7 @@ fun DuplicatesScreen(nav: NavController) {
         ) {
             item(key = "top") {
                 Box(Modifier.fillMaxWidth()) {
-                    BackButton(onClick = { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
+                    BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
                     if (groups.isNotEmpty()) {
                         PillButton("Keep oldest of each", onClick = { vm.resetDupMarks() }, modifier = Modifier.align(Alignment.CenterEnd))
                     }
@@ -106,7 +108,8 @@ fun DuplicatesScreen(nav: NavController) {
             style = PillStyle.ACCENT,
             icon = Icons.Rounded.DeleteOutline,
             big = true,
-            enabled = marked.isNotEmpty() && !clear.busy,
+            // Not while "Checking again…": the groups on screen may be about to change.
+            enabled = marked.isNotEmpty() && !clear.busy && !rule.running,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
