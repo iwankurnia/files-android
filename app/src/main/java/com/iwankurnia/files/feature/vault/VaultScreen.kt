@@ -386,14 +386,15 @@ private fun VaultOpenPane(nav: NavController) {
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = bottom + BottomBarPadding),
         ) {
+            // The top row and the title are one block, so they drift and fade together.
             item(key = "header") {
-                Box(Modifier.fillMaxWidth()) {
-                    BackButton(dropUnlessResumed { nav.popBackStack() }, Modifier.align(Alignment.CenterStart))
-                    PillButton("Lock now", { VaultSession.lock() }, icon = Icons.Rounded.Lock, modifier = Modifier.align(Alignment.CenterEnd))
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header")) {
+                    Box(Modifier.fillMaxWidth()) {
+                        BackButton(dropUnlessResumed { nav.popBackStack() }, Modifier.align(Alignment.CenterStart))
+                        PillButton("Lock now", { VaultSession.lock() }, icon = Icons.Rounded.Lock, modifier = Modifier.align(Alignment.CenterEnd))
+                    }
+                    ScreenTitle("Vault", vaultSummary(all.size, all.sumOf { it.sizeBytes }), Modifier.padding(top = 16.dp))
                 }
-            }
-            item(key = "title") {
-                ScreenTitle("Vault", vaultSummary(all.size, all.sumOf { it.sizeBytes }), Modifier.parallaxTitle(listState, "title").padding(top = 16.dp))
             }
             item(key = "filters") {
                 Row(

@@ -3,6 +3,7 @@ package com.iwankurnia.files.feature.clean
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -95,21 +96,22 @@ private fun RuleList(nav: NavController, rule: CleanRule) {
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 160.dp),
         ) {
-            item(key = "top") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-                    BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
-                    if (files.isNotEmpty()) {
-                        val all = files.all { it.path in selected }
-                        PillButton(
-                            if (all) "Select none" else "Select all",
-                            onClick = { vm.selectAll(rule, !all) },
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header")) {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                        BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
+                        if (files.isNotEmpty()) {
+                            val all = files.all { it.path in selected }
+                            PillButton(
+                                if (all) "Select none" else "Select all",
+                                onClick = { vm.selectAll(rule, !all) },
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
+                        }
                     }
+                    ScreenTitle(rule.title, summaryOf(rule, state, s.settings.largeLimitMb, s.settings.oldDownloadDays), Modifier.padding(bottom = 16.dp))
                 }
-            }
-            item(key = "title") {
-                ScreenTitle(rule.title, summaryOf(rule, state, s.settings.largeLimitMb, s.settings.oldDownloadDays), Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             if (folders && files.isNotEmpty()) {
                 item(key = "note") {

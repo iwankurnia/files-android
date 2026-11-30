@@ -144,17 +144,18 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 210.dp),
         ) {
-            item(key = "close") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    CloseButton(onClick = close, description = "Cancel")
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header")) {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                        CloseButton(onClick = close, description = "Cancel")
+                    }
+                    val sub = buildList {
+                        add("From " + vm.sourceFolderName)
+                        vm.totalBytes?.let { add(formatBytes(it)) }
+                    }.joinToString(" · ")
+                    ScreenTitle("$verb ${itemsLabel(count)}", sub, Modifier.padding(bottom = 16.dp))
                 }
-            }
-            item(key = "title") {
-                val sub = buildList {
-                    add("From " + vm.sourceFolderName)
-                    vm.totalBytes?.let { add(formatBytes(it)) }
-                }.joinToString(" · ")
-                ScreenTitle("$verb ${itemsLabel(count)}", sub, Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             item(key = "drives") {
                 val currentDrive = vm.currentDrive()

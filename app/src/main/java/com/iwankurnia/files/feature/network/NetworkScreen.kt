@@ -98,8 +98,11 @@ fun NetworkScreen(nav: NavController) {
                 .padding(bottom = BottomBarPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BackButton(dropUnlessResumed { nav.popBackStack() })
-            ScreenTitle("Network", "Your own computers and servers. No accounts, no cloud.", Modifier.parallaxTitle(scroll))
+            // The top row and the title are one block, so they drift and fade together.
+            Column(Modifier.fillMaxWidth().parallaxTitle(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                BackButton(dropUnlessResumed { nav.popBackStack() })
+                ScreenTitle("Network", "Your own computers and servers. No accounts, no cloud.")
+            }
 
             if (!access.granted) {
                 NoteCard(

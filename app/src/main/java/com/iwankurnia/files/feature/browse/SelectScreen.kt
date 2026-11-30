@@ -164,25 +164,26 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 190.dp),
         ) {
-            item(key = "top") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    CloseButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart), description = "Stop selecting")
-                    if (vm.entries.isNotEmpty()) {
-                        val all = vm.allSelected()
-                        PillButton(
-                            if (all) "Select none" else "Select all",
-                            onClick = { if (all) vm.selectNone() else vm.selectAll() },
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header")) {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                        CloseButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart), description = "Stop selecting")
+                        if (vm.entries.isNotEmpty()) {
+                            val all = vm.allSelected()
+                            PillButton(
+                                if (all) "Select none" else "Select all",
+                                onClick = { if (all) vm.selectNone() else vm.selectAll() },
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
+                        }
                     }
+                    val subtitle = when {
+                        count == 0 -> listOfNotNull(vm.folderName, vm.entries.size.takeIf { !vm.loading }?.let(::itemsLabel)).joinToString(" · ")
+                        else -> formatBytes(vm.selectedBytes()) + " in " + vm.folderName
+                    }
+                    ScreenTitle(if (count == 0) "Tap to select" else "$count selected", subtitle, Modifier.padding(bottom = 16.dp))
                 }
-            }
-            item(key = "title") {
-                val subtitle = when {
-                    count == 0 -> listOfNotNull(vm.folderName, vm.entries.size.takeIf { !vm.loading }?.let(::itemsLabel)).joinToString(" · ")
-                    else -> formatBytes(vm.selectedBytes()) + " in " + vm.folderName
-                }
-                ScreenTitle(if (count == 0) "Tap to select" else "$count selected", subtitle, Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             when {
                 vm.error != null -> item(key = "error") { EmptyState(vm.error.orEmpty()) }

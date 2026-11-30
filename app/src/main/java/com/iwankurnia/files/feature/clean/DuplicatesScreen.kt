@@ -83,16 +83,17 @@ fun DuplicatesScreen(nav: NavController) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "top") {
-                Box(Modifier.fillMaxWidth()) {
-                    BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
-                    if (groups.isNotEmpty()) {
-                        PillButton("Keep oldest of each", onClick = { vm.resetDupMarks() }, modifier = Modifier.align(Alignment.CenterEnd))
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.fillMaxWidth()) {
+                        BackButton(onClick = dropUnlessResumed { nav.popBackStack() }, modifier = Modifier.align(Alignment.CenterStart))
+                        if (groups.isNotEmpty()) {
+                            PillButton("Keep oldest of each", onClick = { vm.resetDupMarks() }, modifier = Modifier.align(Alignment.CenterEnd))
+                        }
                     }
+                    ScreenTitle("Duplicates", "Same size, same bytes. Names can differ. One copy of each always stays.")
                 }
-            }
-            item(key = "title") {
-                ScreenTitle("Duplicates", "Same size, same bytes. Names can differ. One copy of each always stays.", Modifier.parallaxTitle(listState, "title"))
             }
             when {
                 rule.error != null && groups.isEmpty() -> item(key = "error") { EmptyState(rule.error) }

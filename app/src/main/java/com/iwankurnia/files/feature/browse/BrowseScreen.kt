@@ -199,6 +199,8 @@ private fun BrowseHeader(
     onFlip: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // The top row and the title are one block, so they drift and fade together.
+        Column(titleModifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BackButton(onBack)
             Spacer(Modifier.weight(1f))
@@ -209,7 +211,8 @@ private fun BrowseHeader(
             )
             PillButton("Select", onSelect, enabled = !s.items.isNullOrEmpty())
         }
-        ScreenTitle(s.title, s.subtitle.ifEmpty { null }, titleModifier)
+        ScreenTitle(s.title, s.subtitle.ifEmpty { null })
+        }
         if (s.crumbs.isNotEmpty()) Crumbs(s.crumbs, onCrumb)
         SortRow(s.sort, s.ascending, onSort, onFlip)
     }

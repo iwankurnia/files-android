@@ -177,12 +177,15 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 210.dp),
         ) {
-            item(key = "back") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    BackButton(onClick = back)
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header")) {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                        BackButton(onClick = back)
+                    }
+                    Header(vm, Modifier.padding(bottom = 16.dp))
                 }
             }
-            item(key = "head") { Header(vm, Modifier.parallaxTitle(listState, "head").padding(bottom = 16.dp)) }
             item(key = "note") {
                 NoteCard(
                     "Looking inside does not unpack anything. Tap files to pick them, or open one to view it straight away." +

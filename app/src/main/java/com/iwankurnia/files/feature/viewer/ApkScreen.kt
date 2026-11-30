@@ -167,8 +167,13 @@ fun ApkScreen(nav: NavController, loc: String) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item(key = "back") { BackButton(onClick = back) }
-            item(key = "head") { ApkHeader(vm, Modifier.parallaxTitle(listState, "head")) }
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BackButton(onClick = back)
+                    ApkHeader(vm)
+                }
+            }
             if (info == null) {
                 item(key = "unreadable") {
                     Notice(

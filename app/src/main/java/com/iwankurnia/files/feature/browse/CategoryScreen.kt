@@ -80,8 +80,11 @@ fun CategoryScreen(nav: NavController, kind: String) {
         ) {
             item(key = "header") {
                 Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { BackButton(dropUnlessResumed { nav.popBackStack() }) }
-                    ScreenTitle(s.title, s.countLine.ifEmpty { null }, Modifier.parallaxTitle(listState, "header"))
+                    // The top row and the title are one block, so they drift and fade together.
+                    Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { BackButton(dropUnlessResumed { nav.popBackStack() }) }
+                        ScreenTitle(s.title, s.countLine.ifEmpty { null })
+                    }
                     if (vm.category == Category.DOCUMENTS) {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),

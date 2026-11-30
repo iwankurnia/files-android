@@ -118,8 +118,11 @@ fun SendToPcScreen(nav: NavController) {
                 .padding(bottom = BottomBarPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BackButton(dropUnlessResumed { nav.popBackStack() })
-            ScreenTitle("Send to PC", "Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.", Modifier.parallaxTitle(scroll))
+            // The top row and the title are one block, so they drift and fade together.
+            Column(Modifier.fillMaxWidth().parallaxTitle(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                BackButton(dropUnlessResumed { nav.popBackStack() })
+                ScreenTitle("Send to PC", "Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.")
+            }
 
             when (s.phase) {
                 SendToPcUi.Phase.ON -> {

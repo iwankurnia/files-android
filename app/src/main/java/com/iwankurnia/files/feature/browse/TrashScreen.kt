@@ -112,16 +112,17 @@ fun TrashScreen(nav: NavController) {
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
         ) {
-            item(key = "back") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { BackButton(onClick = dropUnlessResumed { nav.popBackStack() }) }
-            }
-            item(key = "title") {
-                val summary = when {
-                    vm.loading && items.isEmpty() -> null
-                    items.isEmpty() -> "Nothing in here"
-                    else -> "${itemsLabel(items.size)} · ${formatBytes(items.sumOf { it.size })} you can get back"
+            // The top row and the title are one block, so they drift and fade together.
+            item(key = "header") {
+                Column(Modifier.fillMaxWidth().parallaxTitle(listState, "header")) {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { BackButton(onClick = dropUnlessResumed { nav.popBackStack() }) }
+                    val summary = when {
+                        vm.loading && items.isEmpty() -> null
+                        items.isEmpty() -> "Nothing in here"
+                        else -> "${itemsLabel(items.size)} · ${formatBytes(items.sumOf { it.size })} you can get back"
+                    }
+                    ScreenTitle("Trash", summary, Modifier.padding(bottom = 16.dp))
                 }
-                ScreenTitle("Trash", summary, Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             item(key = "note") {
                 NoteCard(

@@ -112,13 +112,16 @@ fun SettingsScreen(nav: NavController) {
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        BackButton(onClick = back)
-        Text(
-            "Settings",
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.parallaxTitle(scroll).padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-        )
+        // The top row and the title are one block, so they drift and fade together.
+        Column(Modifier.fillMaxWidth().parallaxTitle(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BackButton(onClick = back)
+            Text(
+                "Settings",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+            )
+        }
         if (s == null) return@Column
 
         Heading("Look")

@@ -100,8 +100,11 @@ fun AddLocationScreen(nav: NavController, editId: String?, host: String?, kind: 
                 .padding(bottom = BottomBarPadding + 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CloseButton(dropUnlessResumed { nav.popBackStack() }, description = "Cancel")
-            ScreenTitle(vm.title, large = false, modifier = Modifier.parallaxTitle(scroll))
+            // The top row and the title are one block, so they drift and fade together.
+            Column(Modifier.fillMaxWidth().parallaxTitle(scroll), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                CloseButton(dropUnlessResumed { nav.popBackStack() }, description = "Cancel")
+                ScreenTitle(vm.title, large = false)
+            }
 
             Segmented(
                 options = LocationKind.entries.map { it.label },
