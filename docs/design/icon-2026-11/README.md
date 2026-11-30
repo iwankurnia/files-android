@@ -15,5 +15,5 @@ shadow 1.6 units below, glyphs at 107 % of the first draft. Iwan approved this s
 Colours: Files amber #FFA90A → #E86A00 with a #FFD62E → #FF9F00 front; Gallery #FF7A2E → #F5226E;
 Weather sun #FFD91A → #FF8500 (the family's 12-lobe cookie) and cloud #6EC6FF → #1663EE;
 Music #8B3DFF → #FF2E86;
-Video a white rounded play triangle on a teal disc #19D3C5 → #0A8F6A (a bare triangle would
-read as the Play Store icon). `family.png` shows all five.
+Video a teal film frame #19D3C5 → #0A8F6A with white sprocket holes and a play triangle
+(Iwan's pick over a play disc and a clapperboard; a bare triangle read as the Play Store icon). `family.png` shows all five.

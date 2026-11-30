@@ -96,7 +96,7 @@ SHADOW = {
     "files": ICONS["files"][0]["d"],
     "gallery": poly(rot(rrect_pts(33, 35, 42, 37, 9), -13, 54, 54)) + " " + rrect(33, 37, 42, 37, 9),
     "weather": ICONS["weather"][0]["d"] + " " + " ".join(sh["d"] for sh in ICONS["weather"][1:]),
-    "video": circle(54, 54, 22.5),
+    "video": rrect(30, 32.5, 48, 43, 9),
     "music": poly(rot(ellipse_pts(41, 67, 7.6, 6.0), -20, 41, 67)) + " " + poly(rot(ellipse_pts(67, 62, 7.6, 6.0), -20, 67, 62))
              + " " + " ".join(sh["d"] for sh in ICONS["music"][2:]),
 }
@@ -105,10 +105,14 @@ SHADOW_ALPHA = 0.22
 SHADOW_DY = 1.6
 SCALE = 1.07
 
-# VIDEO: a white play triangle on a teal disc (a bare triangle would read as the Play Store).
-PLAY = rounded_poly([(47.5, 42.5), (47.5, 65.5), (67.0, 54.0)], 3.2)
+# VIDEO: a film frame with sprocket holes and a white play triangle (Iwan's pick, "Film frame";
+# a bare triangle read as the Play Store, and a plain disc did not say "movie").
+FRAME = rrect(30, 32.5, 48, 43, 9)
+HOLES = " ".join(rrect(x, y, 5.2, 4.4, 1.3) for x in (35.4, 45.6, 55.8, 66) for y in (36.4, 67.2))
+PLAY = rounded_poly([(48.5, 45.5), (48.5, 62.5), (63.0, 54.0)], 2.8)
 ICONS["video"] = [
-    {"d": circle(54, 54, 22.5), "fill": lg(33, 33, 76, 76, "#19D3C5", "#0A8F6A")},
+    {"d": FRAME, "fill": lg(31, 33, 77, 75, "#19D3C5", "#0A8F6A")},
+    {"d": HOLES, "fill": "#FFFFFF"},
     {"d": PLAY, "fill": "#FFFFFF"},
 ]
 
@@ -161,7 +165,7 @@ MONO = {
     "weather": [(ICONS["weather"][0]["d"], 0.55, "nonZero", None),
                 (" ".join(sh["d"] for sh in ICONS["weather"][1:]), 1.0, "nonZero", None)],
     "music": [(SHADOW["music"], 1.0, "nonZero", None)],
-    "video": [(circle(54, 54, 22.5) + " " + PLAY, 1.0, "evenOdd", None)],
+    "video": [(FRAME + " " + HOLES + " " + PLAY, 1.0, "evenOdd", None)],
 }
 
 def _argb(hex6, alpha=1.0):
