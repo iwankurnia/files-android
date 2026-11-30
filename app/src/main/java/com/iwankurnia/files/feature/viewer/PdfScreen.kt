@@ -269,13 +269,8 @@ private fun PdfContent(nav: NavController, vm: PdfVm) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", dropUnlessResumed { nav.popBackStack() }, container = glass())
-            Box(
-                Modifier.weight(1f).height(44.dp).clip(CircleShape).background(glass()).padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(vm.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", dropUnlessResumed { nav.popBackStack() }, container = glass(), size = ViewerButton)
+            Box(Modifier.weight(1f)) { TitlePill(vm.name, null) }
             if (count > 0) LabelPill(PdfLogic.label(current.coerceAtLeast(0), count))
         }
 

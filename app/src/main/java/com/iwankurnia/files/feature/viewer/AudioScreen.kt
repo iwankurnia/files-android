@@ -1,6 +1,18 @@
 package com.iwankurnia.files.feature.viewer
 
 import android.app.Application
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.SideEffect
+import android.view.WindowManager
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -127,9 +139,14 @@ internal fun playbackMessage(e: PlaybackException): String = when (e.errorCode) 
 }
 
 /**
- * Audio (Audio.dc.html): a sheet over a dimmed screen. Plays while it is open and stops when it
- * closes; there is no background playback service in 1.0.
+ * Audio (Audio.dc.html): a bottom sheet over the screen it was opened from, which stays visible
+ * behind it. Drag it down, tap outside or press Back to close. Plays while it is open and stops
+ * when it closes; there is no background playback service in 1.0.
+ *
+ * The route is a navigation dialog so the folder underneath stays composed; that dialog is only a
+ * holder (no dim of its own), and the sheet brings the scrim, the slide and the drag.
  */
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioScreen(nav: NavController, loc: String) {
     val context = LocalContext.current
@@ -158,22 +175,30 @@ fun AudioScreen(nav: NavController, loc: String) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(cs.scrim.copy(alpha = 0.55f))) {
-        Box(
-            Modifier.fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close)
-                .semantics { contentDescription = "Close the player" },
-        )
+    val holder = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        holder?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        holder?.setDimAmount(0f)
+    }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = sheet,
+        containerColor = Color.Transparent,
+        contentColor = cs.onSurface,
+        tonalElevation = 0.dp,
+        shape = RectangleShape,
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    ) {
         Column(
             Modifier
-                .align(Alignment.BottomCenter)
-                .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(8.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(34.dp))
                 .background(cs.surfaceContainerLow)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),

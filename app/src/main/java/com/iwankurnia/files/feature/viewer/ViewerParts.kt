@@ -128,13 +128,47 @@ fun FetchingScreen(nav: NavController, name: String, done: Long, total: Long) {
     }
 }
 
+/** The round buttons and title pill over photos, pages and videos: the same size as Gallery's. */
+internal val ViewerButton = 48.dp
+
+/**
+ * The name and one line of detail over a photo, page or video. Same shape and tone as Gallery's
+ * viewer title pill: the size of its text (it sits next to Back and never stretches to fill the
+ * row), in the round buttons' colour so it reads over any picture, and it grows with the phone's
+ * font size instead of squeezing two lines into a fixed height.
+ */
+@Composable
+fun TitlePill(title: String, subtitle: String?, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .heightIn(min = ViewerButton)
+            .clip(CircleShape)
+            .background(glass())
+            .padding(horizontal = 18.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        // A long name keeps both ends, so the extension still shows: "b331cd19-c2d7…41a.jpg".
+        Text(
+            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onSurface,
+            maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+        )
+        if (!subtitle.isNullOrEmpty()) {
+            Text(
+                subtitle, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = cs.onSurface.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** A small pill label (page counter, status). */
 @Composable
 fun LabelPill(text: String, modifier: Modifier = Modifier, accent: Boolean = true) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = ViewerButton)
             .clip(CircleShape)
             .background(if (accent) cs.primaryContainer else glass())
             .padding(horizontal = 14.dp),

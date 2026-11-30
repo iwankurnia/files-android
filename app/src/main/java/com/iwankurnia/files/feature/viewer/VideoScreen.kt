@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SwipeVertical
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -315,10 +316,8 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         GlassCircle(Icons.AutoMirrored.Rounded.ArrowBack, "Close", onClick = close)
-                        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                            Text(vm.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(vm.subtitleLine(), fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        // The name in a pill, so it reads over a bright video as well as the black band.
+                        Box(Modifier.weight(1f)) { TitlePill(vm.name, vm.subtitleLine()) }
                         GlassCircle(Icons.Rounded.PictureInPictureAlt, "Picture in picture") { enterPip() }
                         GlassCircle(Icons.Rounded.ScreenRotation, "Turn sideways") { turn(); poke++ }
                     }
@@ -361,6 +360,8 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
                                 Text(if (duration > 0) formatDuration(duration) else "", fontSize = 12.sp, color = cs.onSurfaceVariant, style = tnum)
                             }
                         }
+                        // The chips are one group, so they sit in the middle (and scroll if they don't fit).
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val sub = vm.subtitleIndex
                             VideoChip(
@@ -380,10 +381,20 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
                                 poke++
                             }
                         }
-                        Text(
-                            "Slide up or down: left side for brightness, right side for volume",
-                            fontSize = 12.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-                        )
+                        }
+                        // One short line: the long sentence wrapped onto the black band below the video.
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.SwipeVertical, null, Modifier.size(16.dp), tint = cs.onSurfaceVariant)
+                            Text(
+                                "Left side: brightness · Right side: volume",
+                                fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { contentDescription = "Slide up or down on the left side for brightness, on the right side for volume" },
+                            )
+                        }
                     }
                 }
             }
@@ -411,7 +422,7 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
 }
 
 @Composable
-private fun GlassCircle(icon: ImageVector, description: String, size: Int = 44, onClick: () -> Unit) {
+private fun GlassCircle(icon: ImageVector, description: String, size: Int = ViewerButton.value.toInt(), onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = CircleShape, color = glass(), contentColor = cs.onSurface, modifier = Modifier.size(size.dp).semantics { contentDescription = description }) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(if (size > 50) 28.dp else 22.dp)) }
@@ -557,7 +568,7 @@ internal class VideoVm(app: Application, val loc: Loc?) : AndroidViewModel(app) 
     }
 
     fun subtitleLine(): String {
-        val h = videoSize.height.takeIf { it > 0 }?.let { "${it}p" }
+        val h = Resolution.label(videoSize.width, videoSize.height)
         val where = when (loc) {
             is NetLoc -> "Streaming from ${NetworkCatalog.name(loc.locationId) ?: "the network"}"
             else -> folder

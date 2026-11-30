@@ -280,4 +280,13 @@ class ViewerLogicTest {
         assertEquals(4, MediaLogic.sampleSize(3000, 2400, 512))
         assertEquals(1, MediaLogic.sampleSize(0, 0, 512))
     }
+
+    @Test fun resolutionUsesTheShorterSide() {
+        assertEquals("1080p", Resolution.label(1920, 1080))
+        assertEquals("1080p", Resolution.label(1080, 1920))
+        assertEquals("720p", Resolution.label(720, 1280))
+        assertEquals("2160p", Resolution.label(3840, 2160))
+        assertEquals(null, Resolution.label(0, 0))
+        assertEquals(null, Resolution.label(1920, 0))
+    }
 }

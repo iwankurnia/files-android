@@ -187,19 +187,12 @@ fun PhotoScreen(nav: NavController, loc: String) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", back, container = glass())
-                    Column(
-                        Modifier.weight(1f).height(44.dp).clip(CircleShape).background(glass()).padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(current.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${pager.currentPage + 1} of ${photos.size} photos in ${vm.folder} · ${formatBytes(current.size)}",
-                            fontSize = 11.sp, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum,
-                        )
+                    RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close", back, container = glass(), size = ViewerButton)
+                    Box(Modifier.weight(1f)) {
+                        TitlePill(current.name, "${pager.currentPage + 1} of ${photos.size} photos in ${vm.folder} · ${formatBytes(current.size)}")
                     }
                     // A vault item or archive entry is a temporary copy: its details would only describe the copy.
-                    if (!temp) RoundIconButton(Icons.Rounded.Info, "Details", { nav.navigate(DetailsRoute(current.loc.encode())) }, container = glass())
+                    if (!temp) RoundIconButton(Icons.Rounded.Info, "Details", { nav.navigate(DetailsRoute(current.loc.encode())) }, container = glass(), size = ViewerButton)
                 }
 
                 Column(

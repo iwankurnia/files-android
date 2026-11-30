@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.toRoute
 import com.iwankurnia.files.feature.archive.ArchiveScreen
 import com.iwankurnia.files.feature.archive.CompressScreen
@@ -67,7 +69,10 @@ fun AppNavHost(nav: NavHostController) {
         composable<CompressRoute> { CompressScreen(nav, it.toRoute<CompressRoute>().locs) }
         composable<PdfRoute> { PdfScreen(nav, it.toRoute<PdfRoute>().loc) }
         composable<TextRoute> { TextScreen(nav, it.toRoute<TextRoute>().loc) }
-        composable<AudioRoute> { AudioScreen(nav, it.toRoute<AudioRoute>().loc) }
+        // A real pop-up: the folder it was opened from stays on screen behind the player.
+        dialog<AudioRoute>(dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            AudioScreen(nav, it.toRoute<AudioRoute>().loc)
+        }
         composable<ApkRoute> { ApkScreen(nav, it.toRoute<ApkRoute>().loc) }
         composable<PhotoRoute> { PhotoScreen(nav, it.toRoute<PhotoRoute>().loc) }
         composable<VideoRoute> { VideoScreen(nav, it.toRoute<VideoRoute>().loc) }

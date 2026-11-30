@@ -59,3 +59,11 @@ object MediaLogic {
         return sample
     }
 }
+
+object Resolution {
+    /**
+     * "1080p" for a video [width]×[height] as it is shown. The number is the shorter side, so a
+     * phone video filmed upright (1080×1920) is 1080p, not 1920p. Null while the size is unknown.
+     */
+    fun label(width: Int, height: Int): String? = minOf(width, height).takeIf { it > 0 }?.let { "${it}p" }
+}
