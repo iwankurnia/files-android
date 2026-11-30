@@ -36,7 +36,11 @@ object VaultModule {
         storeInstance ?: run {
             val app = context.applicationContext
             VaultStore(File(app.filesDir, "vault"), VaultCrypto(KeystoreMasterKey), AndroidVaultPlatform(app))
-        }.also { storeInstance = it }
+        }.also { s ->
+            // Every new photo or video gets its encrypted thumbnail straight away, in the background.
+            s.onAdded = { e -> VaultThumbs.makeSoon(s, e) }
+            storeInstance = s
+        }
     }
 
     /** Decrypted copies for the built-in viewers: cacheDir/vault-open/<id>/<name>. */

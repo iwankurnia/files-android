@@ -96,6 +96,27 @@ plaintext (a `StorageManager.openProxyFileDescriptor` over the encrypted file: s
 decrypted on demand, nothing decrypted touches the disk). Use it for ImageDecoder, ExoPlayer
 (`ContentDataSource`), MediaMetadataRetriever. Only mode `"r"` is accepted.
 
+## Thumbnails
+
+`openFile(items/<id>/thumb, "r")` returns the item's thumbnail: a JPEG (quality 85), longest side
+512 px (never upscaled), EXIF orientation already applied, aspect kept (each app crops for its
+grid). It arrives through a pipe, so read it to the end; it is not seekable.
+`getType(items/<id>/thumb)` is `image/jpeg` while the vault is open.
+
+- **Stored encrypted in the vault**, next to the item (`files/vault/<id>.thumb`, the same `GVLT`
+  format as items, with its own wrapped data key), so nothing plaintext ever reaches the disk and
+  Files and Gallery read the same one. Decrypted in memory for each request.
+- **Made once**: in the background straight after every `add` (Files' own and Gallery's), or on
+  the first request for an item that has none yet (older items, restored backups). A request that
+  has to make it waits for the decode (a few hundred ms for a large photo).
+- **Locked means locked**, as for `items/<id>`: `FileNotFoundException("Unlock the vault in Files first.")`.
+- **None**: `FileNotFoundException("No thumbnail for that file.")` for items that are not photos or
+  videos, photos over 40 MB, or files that can't be decoded. Fall back to your own icon.
+- Deleted with the item (`remove`, `take_out`); left out of the locked `.vault` backup (made again
+  after a restore); a damaged one is deleted and made again.
+- Older Files versions answer `items/<id>/thumb` with an "Unknown uri" error: treat any failure
+  as "no thumbnail" and decode `items/<id>` yourself.
+
 ## Calls
 
 `contentResolver.call(Uri.parse("content://com.iwankurnia.files.vault"), method, arg, extras)`.
@@ -188,6 +209,8 @@ afterwards, and only after `ok` is true and `size`/`sha256` match.
   a random AES-256 data key per file wrapped with the Keystore master key (StrongBox first, TEE
   fallback), content in 64 KiB AES-256-GCM segments (STREAM construction: nonce = prefix |
   index | last flag, aad = header).
+- `files/vault/<id>.thumb`: the item's 512 px JPEG thumbnail, encrypted the same way (see
+  Thumbnails); optional, made again whenever it is missing.
 - `files/vault/index.bin`: the index JSON, encrypted the same way. Version 2 = Gallery's entry
   fields unchanged plus `originalPath`, `modified`, `kind`, `addedBy`, `sha256`, `clientKey`; a
   Gallery version 1 index reads as is.

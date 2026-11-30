@@ -40,6 +40,9 @@ object VaultContract {
     const val ACTION_UNLOCK_VAULT = "com.iwankurnia.files.action.UNLOCK_VAULT"
 
     const val PATH_ITEMS = "items"
+
+    /** items/<id>/thumb: the item's encrypted-at-rest thumbnail, as a JPEG. */
+    const val PATH_THUMB = "thumb"
     val ITEMS_URI: Uri = Uri.parse("content://$AUTHORITY/$PATH_ITEMS")
     fun itemUri(id: String): Uri = ITEMS_URI.buildUpon().appendPath(id).build()
 
@@ -170,6 +173,14 @@ class VaultProvider : ContentProvider() {
         }
     }
 
+    /** The id in items/<id>/thumb, or null for any other uri. */
+    private fun thumbIdOf(uri: Uri): String? {
+        val segs = uri.pathSegments
+        return if (uri.authority == VaultContract.AUTHORITY && segs.size == 3 && segs[0] == VaultContract.PATH_ITEMS &&
+            segs[2] == VaultContract.PATH_THUMB
+        ) segs[1] else null
+    }
+
     private fun requireOpen() {
         if (!VaultSession.isOpenForClient()) throw IllegalStateException(VaultContract.LOCKED_MESSAGE)
         VaultSession.touchClient()
@@ -215,6 +226,7 @@ class VaultProvider : ContentProvider() {
     override fun getType(uri: Uri): String? = runCatching {
         // getType is not covered by the manifest permission: say nothing to anyone else.
         enforceCaller()
+        if (thumbIdOf(uri) != null) return@runCatching if (VaultSession.isOpenForClient()) "image/jpeg" else null
         val id = idOf(uri) ?: return@runCatching "vnd.android.cursor.dir/vnd.${VaultContract.AUTHORITY}.item"
         if (!VaultSession.isOpenForClient()) return@runCatching null
         store().entry(id)?.mimeType
@@ -230,6 +242,7 @@ class VaultProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         enforceCaller()
         if (mode != "r") throw SecurityException("The vault is read-only over the provider; use call(\"add\").")
+        thumbIdOf(uri)?.let { return openThumb(it) }
         val id = idOf(uri) ?: throw FileNotFoundException("No item in $uri")
         if (!VaultSession.isOpenForClient()) throw FileNotFoundException(VaultContract.LOCKED_MESSAGE)
         VaultSession.touchClient()
@@ -249,6 +262,31 @@ class VaultProvider : ContentProvider() {
             thread.quitSafely()
             throw FileNotFoundException("Couldn't open that file: ${e.message}")
         }
+    }
+
+    /**
+     * items/<id>/thumb: the item's stored thumbnail (JPEG, longest side 512 px, orientation
+     * applied), decrypted in memory and handed over through a pipe; made and stored first if this
+     * is the first ask. FileNotFoundException when the item has none (not a photo or video, or it
+     * couldn't be decoded).
+     */
+    private fun openThumb(id: String): ParcelFileDescriptor {
+        if (!VaultSession.isOpenForClient()) throw FileNotFoundException(VaultContract.LOCKED_MESSAGE)
+        VaultSession.touchClient()
+        val store = store()
+        val entry = store.entry(id) ?: throw FileNotFoundException("That file isn't in the vault any more.")
+        val jpeg = try {
+            VaultThumbs.storedJpegBlocking(store, entry)
+        } catch (e: Exception) {
+            null
+        } ?: throw FileNotFoundException("No thumbnail for that file.")
+        val (read, write) = ParcelFileDescriptor.createReliablePipe()
+        Thread({
+            ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
+                runCatching { out.write(jpeg) }.onFailure { Log.w(TAG, "Thumbnail pipe for $id closed early") }
+            }
+        }, "vault-thumb-$id").start()
+        return read
     }
 
     private class ProxyReader(private val reader: VaultRandomReader, private val thread: HandlerThread) : ProxyFileDescriptorCallback() {

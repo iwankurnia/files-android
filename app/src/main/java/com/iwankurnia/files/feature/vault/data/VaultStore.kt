@@ -213,6 +213,8 @@ class VaultStore(
         if (names.any { it.startsWith(BROKEN_PREFIX) }) return
         val listed = entries.mapTo(HashSet()) { "${it.id}.bin" }
         names.filter { it.endsWith(".bin") && it != INDEX && it !in listed }.forEach { File(dir, it).delete() }
+        val ids = entries.mapTo(HashSet()) { it.id }
+        names.filter { it.endsWith(THUMB) && it.removeSuffix(THUMB) !in ids }.forEach { File(dir, it).delete() }
     }
 
     private fun publish(list: List<VaultEntry>) {
@@ -307,6 +309,7 @@ class VaultStore(
             fileOf(id).delete()
             throw e
         }
+        added(entry)
         if (!source.delete()) {
             // Keep the vault and the folder consistent: the file stays out, the copy goes.
             runCatching { synchronized(lock) { save(_entries.value.filterNot { it.id == id }) } }
@@ -381,6 +384,7 @@ class VaultStore(
                 }
                 save(_entries.value + entry)
             }
+            added(entry)
             return AddResult(entry, existing = false)
         } catch (e: Exception) {
             fileOf(id).delete()
@@ -539,6 +543,7 @@ class VaultStore(
             throw ex
         }
         fileOf(e.id).delete()
+        thumbFileOf(e.id).delete()
         val restored: File = target
         runCatching { platform.scanRestored(restored.absolutePath, e.dateTaken) }
         return restored
@@ -550,6 +555,73 @@ class VaultStore(
         val e = entry(id) ?: return false
         synchronized(lock) { save(_entries.value.filterNot { it.id == e.id }) }
         fileOf(e.id).delete()
+        thumbFileOf(e.id).delete()
+        return true
+    }
+
+    // ---- thumbnails ---------------------------------------------------------------------------
+
+    /**
+     * Called after an item lands in the vault (from Files or from Gallery through the provider), so
+     * the app can make its thumbnail in the background. Never called for an `existing` answer.
+     */
+    @Volatile var onAdded: ((VaultEntry) -> Unit)? = null
+
+    private fun added(e: VaultEntry) {
+        runCatching { onAdded?.invoke(e) }.onFailure { Log.w(TAG, "onAdded failed for ${e.id}", it) }
+    }
+
+    /** `<dir>/<id>.thumb`: the item's thumbnail (a JPEG), sealed like every other vault file. */
+    internal fun thumbFileOf(id: String): File {
+        require(VaultEntry.isSafeId(id)) { "Bad id" }
+        return File(dir, "$id$THUMB")
+    }
+
+    /**
+     * The stored thumbnail of [id], decrypted in memory; null when there is none yet (or the item is
+     * gone). A thumbnail that fails its check (damaged) is deleted so it gets made again.
+     */
+    fun readThumb(id: String): ByteArray? {
+        entry(id) ?: return null
+        val f = thumbFileOf(id)
+        if (!f.exists()) return null
+        return try {
+            crypto.decryptBytes(f.readBytes())
+        } catch (e: AEADBadTagException) {
+            f.delete()
+            null
+        } catch (e: IOException) {
+            // Decrypted from memory, so this is the file's own shape (cut short, not a vault file).
+            f.delete()
+            null
+        }
+    }
+
+    /**
+     * Stores [jpeg] as the thumbnail of [id], encrypted, durably (temp file, fsync, rename). False
+     * when the item isn't (or is no longer) in the vault; nothing is left behind then.
+     */
+    fun writeThumb(id: String, jpeg: ByteArray): Boolean {
+        require(jpeg.isNotEmpty() && jpeg.size <= MAX_THUMB_BYTES) { "Bad thumbnail size ${jpeg.size}" }
+        entry(id) ?: return false
+        val target = thumbFileOf(id)
+        val tmp = File(dir, "$id$THUMB.tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(crypto.encryptBytes(jpeg))
+                out.flush()
+                out.fd.sync()
+            }
+            if (!tmp.renameTo(target)) throw IOException("Couldn't store the thumbnail of $id.")
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
+        }
+        // Removed or taken out while the thumbnail was being made: don't leave it behind.
+        if (entry(id) == null) {
+            target.delete()
+            return false
+        }
         return true
     }
 
@@ -651,6 +723,10 @@ class VaultStore(
     companion object {
         private const val TAG = "FilesVault"
         const val INDEX = "index.bin"
+        const val THUMB = ".thumb"
+
+        /** A stored thumbnail is a 512 px JPEG, far below this; anything bigger is a bug. */
+        const val MAX_THUMB_BYTES = 2 * 1024 * 1024
         private const val BROKEN_PREFIX = "index.bin.broken-"
         private const val IO_BUFFER = 256 * 1024
         /** Kept free beyond the file itself, so the phone never fills to the last byte. */
