@@ -1,5 +1,6 @@
 package com.iwankurnia.files.core.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -70,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.NavBackStackEntry
 
 /*
  * The shared building blocks. Rules that hold everywhere (from the design canvas and Iwan):
@@ -299,6 +303,27 @@ object TitleSpace {
 }
 
 /**
+ * Where each kind of page's title block starts, measured once and kept on the phone, keyed by the
+ * page's route, the window's height and the status bar, so a page draws its title in place from
+ * its first frame (no jump when a tab switches instantly).
+ */
+object TitleTops {
+    private const val PREFS = "title_tops"
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Float>()
+
+    fun key(route: String, windowPx: Int, statusBarDp: Float): String = "$route|$windowPx|${"%.1f".format(java.util.Locale.ROOT, statusBarDp)}"
+
+    fun get(context: Context, key: String): Float? = cache[key] ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getFloat(key, Float.NaN).takeUnless { it.isNaN() }?.also { cache[key] = it }
+
+    fun put(context: Context, key: String, top: Float) {
+        if (cache[key]?.let { kotlin.math.abs(it - top) <= 0.5f } == true) return
+        cache[key] = top
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat(key, top).apply()
+    }
+}
+
+/**
  * Big Expressive page title with an optional line under it. A large title gets the tall space
  * before it and [after] below it; pass 0.dp when the caller lays out the space itself (Home's row
  * with the Settings button).
@@ -319,13 +344,19 @@ fun ScreenTitle(
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // The page leaves [gapBelow] after the title itself; this adds the rest of AFTER + GAP.
     val after = if (large) (TitleSpace.AFTER + TitleSpace.GAP - gapBelow).coerceAtLeast(0.dp) else 0.dp
-    // Measured once per window size; a reading above the status bar means the page was already
-    // scrolled (a restored list), so the typical value stays.
-    var measuredTop by remember(windowPx) { mutableStateOf<Dp?>(null) }
+    // Where this kind of page's title starts was measured before (TitleTops, kept on the phone), so
+    // the first frame is already right; with instant tab switches a guess showed as a one-frame jump
+    // (found by the Gallery session). Still measured once per page and corrected if it differs; a
+    // reading above the status bar means the page was already scrolled, so it is ignored.
+    val context = LocalContext.current
+    val route = (LocalLifecycleOwner.current as? NavBackStackEntry)?.destination?.route
+    val topKey = remember(route, windowPx, statusBar) { route?.let { TitleTops.key(it, windowPx, statusBar.value) } }
+    var measuredTop by remember(windowPx, topKey) { mutableStateOf(topKey?.let { TitleTops.get(context, it) }?.dp) }
+    var checked by remember(windowPx, topKey) { mutableStateOf(false) }
     val minHeight = if (!large) 0.dp else with(density) {
         TitleSpace.blockHeight(windowPx.toDp(), measuredTop ?: (statusBar + TitleSpace.TYPICAL_TOP))
     }
-    val measure = if (!large || measuredTop != null) Modifier else Modifier.onGloballyPositioned {
+    val measure = if (!large || checked) Modifier else Modifier.onGloballyPositioned {
         // Pages open with a slight zoom about the window's centre (AppNavHost's scaleIn from 97 %),
         // so the first reading is scaled: undo it to get the resting position (same fix as Gallery).
         val y0 = it.localToWindow(Offset.Zero).y
@@ -334,7 +365,12 @@ fun ScreenTitle(
         val mid = windowPx / 2f
         val restingY = if (scale in 0.5f..1.5f) mid + (y0 - mid) / scale else y0
         val top = with(density) { restingY.toDp() }
-        if (top >= statusBar) measuredTop = top
+        checked = true
+        if (top >= statusBar) {
+            // Half a dp either way is the same place; only a real difference moves the title.
+            if (measuredTop == null || kotlin.math.abs((measuredTop!! - top).value) > 0.5f) measuredTop = top
+            topKey?.let { TitleTops.put(context, it, top.value) }
+        }
     }
     // The title stays left-aligned at the bottom of the space (Iwan: "no need centering").
     val align = TextAlign.Start
