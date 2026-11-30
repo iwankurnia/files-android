@@ -182,7 +182,7 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
                         count == 0 -> listOfNotNull(vm.folderName, vm.entries.size.takeIf { !vm.loading }?.let(::itemsLabel)).joinToString(" · ")
                         else -> formatBytes(vm.selectedBytes()) + " in " + vm.folderName
                     }
-                    ScreenTitle(if (count == 0) "Tap to select" else "$count selected", subtitle, Modifier.padding(bottom = 16.dp))
+                    ScreenTitle(if (count == 0) "Tap to select" else "$count selected", subtitle)
                 }
             }
             when {

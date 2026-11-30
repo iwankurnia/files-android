@@ -51,6 +51,7 @@ import com.iwankurnia.files.core.data.SettingsStore
 import com.iwankurnia.files.core.data.ThemeMode
 import com.iwankurnia.files.core.data.VaultLockAfter
 import com.iwankurnia.files.core.ui.BackButton
+import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.Group
 import com.iwankurnia.files.core.ui.ListRow
 import com.iwankurnia.files.core.ui.SectionCap
@@ -115,12 +116,8 @@ fun SettingsScreen(nav: NavController) {
         // The top row and the title are one block, so they drift and fade together.
         Column(Modifier.fillMaxWidth().parallaxTitle(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BackButton(onClick = back)
-            Text(
-                "Settings",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-            )
+            // The same tall header as every other top-level page (matches Gallery's Hidden and Trash).
+            ScreenTitle("Settings", gapBelow = 10.dp)
         }
         if (s == null) return@Column
 

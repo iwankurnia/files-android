@@ -44,14 +44,28 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -245,30 +259,99 @@ private fun LocalContentColorOrOnSurface(): Color = androidx.compose.material3.L
  * calm and the content starts within thumb reach; the parallax then drifts and fades it away.
  */
 object TitleSpace {
-    /** The large title block is at least this share of the screen's height, title at its bottom. */
-    const val SHARE = 0.22f
-    val MIN = 96.dp
-    val MAX = 280.dp
+    /**
+     * The page's content starts at this share of the window's height: the header above it is the
+     * top row, the empty space, the title and its subtitle. Iwan, 2026-11-30, picked it from the
+     * emulator ("that I think the correct height", Clean's storage card at 31 %; he first said 60 %),
+     * then settled on 35 % ("make it 35%").
+     */
+    const val CONTENT_AT = 0.35f
 
-    fun of(screenHeight: Dp): Dp = (screenHeight * SHARE).coerceIn(MIN, MAX)
+    /** The title block never gets shorter than this (landscape, split screen). */
+    val MIN = 96.dp
+
+    /**
+     * Breathing room after the title block ("before and after"). Pages already leave a 16 dp gap
+     * ([GAP]) between header items, so the content starts about 32 dp under the subtitle.
+     */
+    val AFTER = 16.dp
+    val GAP = 16.dp
+
+    /** 56 sp line on a 52 sp title, kept relative so an auto-shrunk title keeps tight lines. */
+    const val LINE_HEIGHT_EM = 56f / 52f
+
+    /** Where a title block usually starts below the status bar (top padding + top row + gap). */
+    val TYPICAL_TOP = 88.dp
+
+    /**
+     * Height of the title block that starts [top] below the window's top edge, so the content
+     * after it (+[after] +[GAP]) starts at [CONTENT_AT] of [windowHeight].
+     */
+    fun blockHeight(windowHeight: Dp, top: Dp): Dp =
+        (windowHeight * CONTENT_AT - top - AFTER - GAP).coerceAtLeast(MIN)
 }
 
-/** Big Expressive page title with an optional line under it. */
+/**
+ * Big Expressive page title with an optional line under it. A large title gets the tall space
+ * before it and [after] below it; pass 0.dp when the caller lays out the space itself (Home's row
+ * with the Settings button).
+ *
+ * The block measures where it starts in the window once, while the page is still at the top, so
+ * the content lands at [TitleSpace.CONTENT_AT] whatever sits above the title on that screen.
+ */
 @Composable
-fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier, large: Boolean = true) {
-    val minHeight = if (large) TitleSpace.of(LocalConfiguration.current.screenHeightDp.dp) else 0.dp
+fun ScreenTitle(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    large: Boolean = true,
+    gapBelow: Dp = TitleSpace.GAP,
+) {
+    val density = LocalDensity.current
+    val windowPx = LocalWindowInfo.current.containerSize.height
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // The page leaves [gapBelow] after the title itself; this adds the rest of AFTER + GAP.
+    val after = if (large) (TitleSpace.AFTER + TitleSpace.GAP - gapBelow).coerceAtLeast(0.dp) else 0.dp
+    // Measured once per window size; a reading above the status bar means the page was already
+    // scrolled (a restored list), so the typical value stays.
+    var measuredTop by remember(windowPx) { mutableStateOf<Dp?>(null) }
+    val minHeight = if (!large) 0.dp else with(density) {
+        TitleSpace.blockHeight(windowPx.toDp(), measuredTop ?: (statusBar + TitleSpace.TYPICAL_TOP))
+    }
+    val measure = if (!large || measuredTop != null) Modifier else Modifier.onGloballyPositioned {
+        val top = with(density) { it.positionInWindow().y.toDp() }
+        if (top >= statusBar) measuredTop = top
+    }
+    // The title stays left-aligned at the bottom of the space (Iwan: "no need centering").
+    val align = TextAlign.Start
     Column(
-        modifier.heightIn(min = minHeight).padding(horizontal = 8.dp),
+        modifier.padding(bottom = after).then(measure).heightIn(min = minHeight).padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
     ) {
-        Text(
-            title,
-            style = if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+        if (large) {
+            // Long names (folders, rules) shrink to fit instead of breaking mid-word, as in Gallery:
+            // one word stays on one line, more words may take two; line height in em so shrunk lines stay tight.
+            BasicText(
+                title,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    lineHeight = TitleSpace.LINE_HEIGHT_EM.em,
+                    textAlign = align,
+                ),
+                maxLines = if (title.trim().contains(' ')) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 52.sp, stepSize = 2.sp),
+            )
+        } else {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (subtitle != null) {
-            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
         }
     }
 }

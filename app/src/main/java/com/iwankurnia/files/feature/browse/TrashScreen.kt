@@ -121,7 +121,7 @@ fun TrashScreen(nav: NavController) {
                         items.isEmpty() -> "Nothing in here"
                         else -> "${itemsLabel(items.size)} · ${formatBytes(items.sumOf { it.size })} you can get back"
                     }
-                    ScreenTitle("Trash", summary, Modifier.padding(bottom = 16.dp))
+                    ScreenTitle("Trash", summary)
                 }
             }
             item(key = "note") {

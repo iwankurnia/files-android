@@ -110,7 +110,7 @@ private fun RuleList(nav: NavController, rule: CleanRule) {
                             )
                         }
                     }
-                    ScreenTitle(rule.title, summaryOf(rule, state, s.settings.largeLimitMb, s.settings.oldDownloadDays), Modifier.padding(bottom = 16.dp))
+                    ScreenTitle(rule.title, summaryOf(rule, state, s.settings.largeLimitMb, s.settings.oldDownloadDays))
                 }
             }
             if (folders && files.isNotEmpty()) {

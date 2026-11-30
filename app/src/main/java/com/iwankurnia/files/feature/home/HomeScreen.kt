@@ -81,6 +81,7 @@ import com.iwankurnia.files.core.model.NetLoc
 import com.iwankurnia.files.core.model.encode
 import com.iwankurnia.files.core.ui.BottomBarPadding
 import com.iwankurnia.files.core.ui.BottomScrim
+import com.iwankurnia.files.core.ui.TitleSpace
 import com.iwankurnia.files.core.ui.Cookie9
 import com.iwankurnia.files.core.ui.EmptyState
 import com.iwankurnia.files.core.ui.FileIcon
@@ -214,8 +215,10 @@ private fun Header(s: HomeViewModel.UiState, onSettings: () -> Unit, modifier: M
     } else {
         "Phone"
     }
-    Row(modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {
-        ScreenTitle("Files", sub, Modifier.weight(1f))
+    // Settings stays level with the title text: the title adds no space of its own (gapBelow covers
+    // it) and the row carries the rest, so with Home's 22 dp gap the content starts at the same 60 %.
+    Row(modifier.fillMaxWidth().padding(end = 8.dp, bottom = TitleSpace.AFTER + TitleSpace.GAP - 22.dp), verticalAlignment = Alignment.Bottom) {
+        ScreenTitle("Files", sub, Modifier.weight(1f), gapBelow = TitleSpace.AFTER + TitleSpace.GAP)
         RoundIconButton(Icons.Rounded.Settings, "Settings", onSettings)
     }
 }

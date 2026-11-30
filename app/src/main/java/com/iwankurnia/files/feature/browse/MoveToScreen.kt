@@ -154,7 +154,7 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
                         add("From " + vm.sourceFolderName)
                         vm.totalBytes?.let { add(formatBytes(it)) }
                     }.joinToString(" · ")
-                    ScreenTitle("$verb ${itemsLabel(count)}", sub, Modifier.padding(bottom = 16.dp))
+                    ScreenTitle("$verb ${itemsLabel(count)}", sub)
                 }
             }
             item(key = "drives") {
