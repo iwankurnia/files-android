@@ -98,7 +98,13 @@ fun MainNavBar(
     }
 }
 
-/** Tabs share one back stack root (Home); switching keeps each tab's place. */
+/**
+ * Tabs share one back stack root (Home); switching keeps each tab's place.
+ *
+ * Home never restores: a non-inclusive popUpTo(Home) with saveState also files the screens it pops
+ * under Home itself, so restoreState on the way to Home would put them straight back (tapping Home
+ * in a folder stayed in the folder). Saving still happens, so Browse and Clean keep their place.
+ */
 fun goTab(nav: NavController, tab: MainTab) {
     val route: Any = when (tab) {
         MainTab.HOME -> HomeRoute
@@ -108,6 +114,6 @@ fun goTab(nav: NavController, tab: MainTab) {
     nav.navigate(route) {
         popUpTo<HomeRoute> { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = tab != MainTab.HOME
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -238,10 +239,28 @@ fun RowScope.ToolbarAction(icon: ImageVector, label: String, onClick: () -> Unit
 @Composable
 private fun LocalContentColorOrOnSurface(): Color = androidx.compose.material3.LocalContentColor.current
 
+/**
+ * One UI style expanded header (Iwan, 2026-11-30: "make the title and title spacing bigger like
+ * in samsung one ui"): a large title is set low in a tall space, so the top of the screen stays
+ * calm and the content starts within thumb reach; the parallax then drifts and fades it away.
+ */
+object TitleSpace {
+    /** The large title block is at least this share of the screen's height, title at its bottom. */
+    const val SHARE = 0.22f
+    val MIN = 96.dp
+    val MAX = 280.dp
+
+    fun of(screenHeight: Dp): Dp = (screenHeight * SHARE).coerceIn(MIN, MAX)
+}
+
 /** Big Expressive page title with an optional line under it. */
 @Composable
 fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier, large: Boolean = true) {
-    Column(modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val minHeight = if (large) TitleSpace.of(LocalConfiguration.current.screenHeightDp.dp) else 0.dp
+    Column(
+        modifier.heightIn(min = minHeight).padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+    ) {
         Text(
             title,
             style = if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
@@ -249,7 +268,7 @@ fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Mo
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         if (subtitle != null) {
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
