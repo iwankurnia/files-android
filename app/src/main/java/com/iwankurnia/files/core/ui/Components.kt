@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -319,7 +319,14 @@ fun ScreenTitle(
         TitleSpace.blockHeight(windowPx.toDp(), measuredTop ?: (statusBar + TitleSpace.TYPICAL_TOP))
     }
     val measure = if (!large || measuredTop != null) Modifier else Modifier.onGloballyPositioned {
-        val top = with(density) { it.positionInWindow().y.toDp() }
+        // Pages open with a slight zoom about the window's centre (AppNavHost's scaleIn from 97 %),
+        // so the first reading is scaled: undo it to get the resting position (same fix as Gallery).
+        val y0 = it.localToWindow(Offset.Zero).y
+        val h = it.size.height.toFloat()
+        val scale = if (h > 0f) (it.localToWindow(Offset(0f, h)).y - y0) / h else 1f
+        val mid = windowPx / 2f
+        val restingY = if (scale in 0.5f..1.5f) mid + (y0 - mid) / scale else y0
+        val top = with(density) { restingY.toDp() }
         if (top >= statusBar) measuredTop = top
     }
     // The title stays left-aligned at the bottom of the space (Iwan: "no need centering").
