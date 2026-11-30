@@ -19,5 +19,9 @@ Design canvas: https://claude.ai/artifact/2JwkgtfanoibeDfX4PuA81
 - Windows: run the scripts from Git Bash, or from PowerShell with
   `& "$env:ProgramFiles\Git\bin\bash.exe" tools/build-apk.sh`. They find Android Studio's JDK
   and the SDK on their own. The local test step is skipped on Windows: the tests assume Android's
-  `/` paths, so GitHub runs them instead. Local APKs install over the phone's copy only when this
-  laptop has the Mac's `~/.android/debug.keystore`.
+  `/` paths, so GitHub runs them instead.
+- Signing: local APKs are for testing and use the machine's own debug key. Releases are built on
+  GitHub, signed with the shared key (secret `DEBUG_KEYSTORE_BASE64`). A local build from a
+  machine without that key cannot update a release install, and Gallery's vault client will not
+  accept it; test it on an emulator or a phone without the release installed. Uninstalling the
+  release to make room deletes the vault's key, and with it everything in the vault.
