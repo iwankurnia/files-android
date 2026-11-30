@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -96,6 +97,7 @@ import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.ThinBar
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.groupShape
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.vault.data.VaultBackup
 import com.iwankurnia.files.feature.vault.data.VaultEntry
@@ -378,8 +380,10 @@ private fun VaultOpenPane(nav: NavController) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize().background(cs.surface)) {
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = bottom + BottomBarPadding),
         ) {
             item(key = "header") {
@@ -389,7 +393,7 @@ private fun VaultOpenPane(nav: NavController) {
                 }
             }
             item(key = "title") {
-                ScreenTitle("Vault", vaultSummary(all.size, all.sumOf { it.sizeBytes }), Modifier.padding(top = 16.dp))
+                ScreenTitle("Vault", vaultSummary(all.size, all.sumOf { it.sizeBytes }), Modifier.parallaxTitle(listState, "title").padding(top = 16.dp))
             }
             item(key = "filters") {
                 Row(

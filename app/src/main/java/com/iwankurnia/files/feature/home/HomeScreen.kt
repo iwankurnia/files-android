@@ -97,6 +97,7 @@ import com.iwankurnia.files.core.ui.ThinBar
 import com.iwankurnia.files.core.ui.Tone
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.formatCount
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.TileIcon
 import com.iwankurnia.files.feature.browse.data.Category
 import com.iwankurnia.files.feature.browse.ops.OpProgressCard
@@ -124,18 +125,19 @@ fun HomeScreen(nav: NavController) {
     val settings by SettingsStore.flow(context).collectAsStateWithLifecycle(initialValue = AppSettings())
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
 
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 16.dp)
                 .navigationBarsPadding()
                 .padding(bottom = BottomBarPadding),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            Header(s, onSettings = { nav.navigate(SettingsRoute) })
+            Header(s, onSettings = { nav.navigate(SettingsRoute) }, Modifier.parallaxTitle(scroll))
             SearchPill { nav.navigate(SearchRoute) }
             RecentSection(
                 s,
@@ -205,14 +207,14 @@ fun HomeScreen(nav: NavController) {
 }
 
 @Composable
-private fun Header(s: HomeViewModel.UiState, onSettings: () -> Unit) {
+private fun Header(s: HomeViewModel.UiState, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val internal = s.internal
     val sub = if (internal != null && internal.totalBytes > 0) {
         "Phone · ${formatBytes(internal.freeBytes)} free of ${formatBytes(internal.totalBytes)}"
     } else {
         "Phone"
     }
-    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {
         ScreenTitle("Files", sub, Modifier.weight(1f))
         RoundIconButton(Icons.Rounded.Settings, "Settings", onSettings)
     }

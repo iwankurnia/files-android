@@ -56,6 +56,7 @@ import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.SectionCap
 import com.iwankurnia.files.core.ui.formatBytes
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.OpProgressCard
 import com.iwankurnia.files.feature.clean.data.CleanRule
 import com.iwankurnia.files.feature.clean.data.CleanSummary
@@ -74,18 +75,19 @@ fun CleanScreen(nav: NavController) {
     val s by vm.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshIfStale() }
 
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 16.dp)
                 .navigationBarsPadding()
                 .padding(bottom = BottomBarPadding),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            ScreenTitle("Clean up", "Plain rules you can read and change. Nothing is guessed.")
+            ScreenTitle("Clean up", "Plain rules you can read and change. Nothing is guessed.", Modifier.parallaxTitle(scroll))
             StorageCard(s.storage)
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

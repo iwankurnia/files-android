@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Restore
@@ -61,6 +62,7 @@ import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.SectionTitle
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.itemsLabel
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.ConfirmDeleteDialog
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.browse.ops.MediaTrash
@@ -104,8 +106,10 @@ fun TrashScreen(nav: NavController) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
         ) {
             item(key = "back") {
@@ -117,7 +121,7 @@ fun TrashScreen(nav: NavController) {
                     items.isEmpty() -> "Nothing in here"
                     else -> "${itemsLabel(items.size)} · ${formatBytes(items.sumOf { it.size })} you can get back"
                 }
-                ScreenTitle("Trash", summary, Modifier.padding(bottom = 16.dp))
+                ScreenTitle("Trash", summary, Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             item(key = "note") {
                 NoteCard(

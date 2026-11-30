@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -49,6 +50,7 @@ import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.formatWhen
 import com.iwankurnia.files.core.ui.groupShape
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.clean.data.CleanRule
 import com.iwankurnia.files.feature.clean.data.CleanText
 import com.iwankurnia.files.feature.clean.data.FoundFile
@@ -87,8 +89,10 @@ private fun RuleList(nav: NavController, rule: CleanRule) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 160.dp),
         ) {
             item(key = "top") {
@@ -105,7 +109,7 @@ private fun RuleList(nav: NavController, rule: CleanRule) {
                 }
             }
             item(key = "title") {
-                ScreenTitle(rule.title, summaryOf(rule, state, s.settings.largeLimitMb, s.settings.oldDownloadDays), Modifier.padding(bottom = 16.dp))
+                ScreenTitle(rule.title, summaryOf(rule, state, s.settings.largeLimitMb, s.settings.oldDownloadDays), Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             if (folders && files.isNotEmpty()) {
                 item(key = "note") {

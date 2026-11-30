@@ -68,6 +68,7 @@ import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.RoundIconButton
 import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.SectionCap
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.network.data.LocationKind
 import com.iwankurnia.files.nav.AddLocationRoute
 import com.iwankurnia.files.nav.BrowseRoute
@@ -85,11 +86,12 @@ fun NetworkScreen(nav: NavController) {
 
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 .navigationBarsPadding()
@@ -97,7 +99,7 @@ fun NetworkScreen(nav: NavController) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BackButton(dropUnlessResumed { nav.popBackStack() })
-            ScreenTitle("Network", "Your own computers and servers. No accounts, no cloud.")
+            ScreenTitle("Network", "Your own computers and servers. No accounts, no cloud.", Modifier.parallaxTitle(scroll))
 
             if (!access.granted) {
                 NoteCard(

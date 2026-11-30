@@ -1,7 +1,8 @@
-Files 1.0.6: the audio player opens over the folder you're in, and the viewers' titles sit in a pill that fits the name.
+Files 1.0.6: page titles glide as you scroll, the audio player opens over the folder you're in, and the viewers' titles sit in a pill that fits the name.
 
 ## Changed
 
+- **Page titles scroll with a parallax**, like Gallery's. The big title moves a little slower than the page and fades out as the content slides up over it. This works on Home, Browse, the categories, Clean up, Trash, the Vault, Network, Send to PC, Settings and the other pages with a big title.
 - **The audio player is a real pop-up.** It slides up over the folder you opened it from, so your list stays in view behind it. Drag it down, tap outside it or press Back to close it.
 
 ## Improved

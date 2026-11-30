@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ import com.iwankurnia.files.core.ui.MainNavBar
 import com.iwankurnia.files.core.ui.MainTab
 import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.goTab
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.data.Category
 import com.iwankurnia.files.feature.browse.data.DocFilter
 import com.iwankurnia.files.nav.DetailsRoute
@@ -70,14 +72,16 @@ fun CategoryScreen(nav: NavController, kind: String) {
     val sections = s.sections
 
     Box(Modifier.fillMaxSize()) {
+        val listState = rememberLazyListState()
         LazyColumn(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = bottom + BottomBarPadding + 20.dp),
             modifier = Modifier.fillMaxSize(),
+            state = listState,
         ) {
             item(key = "header") {
                 Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { BackButton(dropUnlessResumed { nav.popBackStack() }) }
-                    ScreenTitle(s.title, s.countLine.ifEmpty { null })
+                    ScreenTitle(s.title, s.countLine.ifEmpty { null }, Modifier.parallaxTitle(listState, "header"))
                     if (vm.category == Category.DOCUMENTS) {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),

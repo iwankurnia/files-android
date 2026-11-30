@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -73,6 +74,7 @@ import com.iwankurnia.files.core.ui.ToolbarAction
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.formatWhen
 import com.iwankurnia.files.core.ui.itemsLabel
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.ConfirmDeleteDialog
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.browse.ops.RenameDialog
@@ -156,8 +158,10 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 190.dp),
         ) {
             item(key = "top") {
@@ -178,7 +182,7 @@ fun SelectScreen(nav: NavController, loc: String, preselect: String) {
                     count == 0 -> listOfNotNull(vm.folderName, vm.entries.size.takeIf { !vm.loading }?.let(::itemsLabel)).joinToString(" · ")
                     else -> formatBytes(vm.selectedBytes()) + " in " + vm.folderName
                 }
-                ScreenTitle(if (count == 0) "Tap to select" else "$count selected", subtitle, Modifier.padding(bottom = 16.dp))
+                ScreenTitle(if (count == 0) "Tap to select" else "$count selected", subtitle, Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             when {
                 vm.error != null -> item(key = "error") { EmptyState(vm.error.orEmpty()) }

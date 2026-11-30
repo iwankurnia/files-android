@@ -56,6 +56,7 @@ import com.iwankurnia.files.core.ui.ListRow
 import com.iwankurnia.files.core.ui.SectionCap
 import com.iwankurnia.files.core.ui.Segmented
 import com.iwankurnia.files.core.ui.SwitchRow
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.vault.ChangePinFlow
 import com.iwankurnia.files.feature.vault.VaultConfirm
 import com.iwankurnia.files.feature.vault.VaultSession
@@ -100,11 +101,12 @@ fun SettingsScreen(nav: NavController) {
     }
 
     val s = settings
+    val scroll = rememberScrollState()
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 40.dp),
@@ -115,7 +117,7 @@ fun SettingsScreen(nav: NavController) {
             "Settings",
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+            modifier = Modifier.parallaxTitle(scroll).padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
         )
         if (s == null) return@Column
 

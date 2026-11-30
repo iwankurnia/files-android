@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -89,6 +90,7 @@ import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.groupShape
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import com.iwankurnia.files.nav.ArchiveRoute
@@ -158,13 +160,15 @@ fun ApkScreen(nav: NavController, loc: String) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "back") { BackButton(onClick = back) }
-            item(key = "head") { ApkHeader(vm) }
+            item(key = "head") { ApkHeader(vm, Modifier.parallaxTitle(listState, "head")) }
             if (info == null) {
                 item(key = "unreadable") {
                     Notice(
@@ -223,11 +227,11 @@ fun ApkScreen(nav: NavController, loc: String) {
 }
 
 @Composable
-private fun ApkHeader(vm: ApkVm) {
+private fun ApkHeader(vm: ApkVm, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val tone = LocalKindColors.current.of(FileKind.APK, cs)
     val info = vm.info
-    Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(76.dp).clip(RoundedCornerShape(26.dp)).background(tone.container), contentAlignment = Alignment.Center) {
             val icon = info?.icon
             if (icon != null) Image(icon, null, Modifier.size(60.dp)) else Icon(Icons.Rounded.Android, null, tint = tone.content, modifier = Modifier.size(36.dp))

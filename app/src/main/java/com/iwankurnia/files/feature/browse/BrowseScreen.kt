@@ -22,7 +22,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -78,6 +80,7 @@ import com.iwankurnia.files.core.ui.MainTab
 import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.RoundIconButton
 import com.iwankurnia.files.core.ui.ScreenTitle
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.NewFolderDialog
 import com.iwankurnia.files.feature.browse.ops.OpProgressCard
 import com.iwankurnia.files.nav.BrowseRoute
@@ -105,9 +108,12 @@ fun BrowseScreen(nav: NavController, loc: String?) {
     val padding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = bottom + BottomBarPadding + 20.dp)
 
     val back = dropUnlessResumed { nav.popBackStack() }
-    val header: @Composable () -> Unit = {
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val header: @Composable (Modifier) -> Unit = { titleModifier ->
         BrowseHeader(
             s,
+            titleModifier = titleModifier,
             onBack = back,
             onToggleView = { vm.setGrid(!s.grid) },
             onSelect = { select(null) },
@@ -122,19 +128,20 @@ fun BrowseScreen(nav: NavController, loc: String?) {
         if (s.grid && !list.isNullOrEmpty()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
+                state = gridState,
                 contentPadding = padding,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header(Modifier.parallaxTitle(gridState, "header")) }
                 items(list, key = { it.loc.path }) { e ->
                     BigTile(e, entryShort(e), onClick = { open(e) }, onLongClick = { select(e) })
                 }
             }
         } else {
-            LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-                item(key = "header") { header() }
+            LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize(), state = listState) {
+                item(key = "header") { header(Modifier.parallaxTitle(listState, "header")) }
                 when {
                     s.error != null -> item(key = "error") { ErrorState(s.error!!, onRetry = vm::reload, detail = s.errorDetail) }
                     list == null -> item(key = "loading") { LoadingState() }
@@ -183,6 +190,7 @@ private fun jumpTo(nav: NavController, target: Loc) {
 @Composable
 private fun BrowseHeader(
     s: BrowseViewModel.UiState,
+    titleModifier: Modifier,
     onBack: () -> Unit,
     onToggleView: () -> Unit,
     onSelect: () -> Unit,
@@ -201,7 +209,7 @@ private fun BrowseHeader(
             )
             PillButton("Select", onSelect, enabled = !s.items.isNullOrEmpty())
         }
-        ScreenTitle(s.title, s.subtitle.ifEmpty { null })
+        ScreenTitle(s.title, s.subtitle.ifEmpty { null }, titleModifier)
         if (s.crumbs.isNotEmpty()) Crumbs(s.crumbs, onCrumb)
         SortRow(s.sort, s.ascending, onSort, onFlip)
     }

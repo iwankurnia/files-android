@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +53,7 @@ import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.RoundCheck
 import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.formatWhen
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.clean.data.CleanRule
 import com.iwankurnia.files.feature.clean.data.CleanText
 import com.iwankurnia.files.feature.clean.data.DupGroup
@@ -74,8 +76,10 @@ fun DuplicatesScreen(nav: NavController) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 150.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -88,7 +92,7 @@ fun DuplicatesScreen(nav: NavController) {
                 }
             }
             item(key = "title") {
-                ScreenTitle("Duplicates", "Same size, same bytes. Names can differ. One copy of each always stays.")
+                ScreenTitle("Duplicates", "Same size, same bytes. Names can differ. One copy of each always stays.", Modifier.parallaxTitle(listState, "title"))
             }
             when {
                 rule.error != null && groups.isEmpty() -> item(key = "error") { EmptyState(rule.error) }

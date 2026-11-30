@@ -68,6 +68,7 @@ import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.SectionCap
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.network.rememberLocalNetworkAccess
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -105,11 +106,12 @@ fun SendToPcScreen(nav: NavController) {
         }
     }
 
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 .navigationBarsPadding()
@@ -117,7 +119,7 @@ fun SendToPcScreen(nav: NavController) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BackButton(dropUnlessResumed { nav.popBackStack() })
-            ScreenTitle("Send to PC", "Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.")
+            ScreenTitle("Send to PC", "Drop files both ways from any browser on the same Wi-Fi. Nothing goes through the internet.", Modifier.parallaxTitle(scroll))
 
             when (s.phase) {
                 SendToPcUi.Phase.ON -> {

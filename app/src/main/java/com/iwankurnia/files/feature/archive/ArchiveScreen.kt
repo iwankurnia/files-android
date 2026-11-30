@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -97,6 +98,7 @@ import com.iwankurnia.files.core.ui.ThinBar
 import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.groupShape
 import com.iwankurnia.files.core.ui.itemsLabel
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.vault.VaultCopyGuard
 import com.iwankurnia.files.feature.viewer.FetchingScreen
 import com.iwankurnia.files.feature.viewer.ViewerMessage
@@ -169,8 +171,10 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 210.dp),
         ) {
             item(key = "back") {
@@ -178,7 +182,7 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
                     BackButton(onClick = back)
                 }
             }
-            item(key = "head") { Header(vm, Modifier.padding(bottom = 16.dp)) }
+            item(key = "head") { Header(vm, Modifier.parallaxTitle(listState, "head").padding(bottom = 16.dp)) }
             item(key = "note") {
                 NoteCard(
                     "Looking inside does not unpack anything. Tap files to pick them, or open one to view it straight away." +

@@ -89,6 +89,7 @@ import com.iwankurnia.files.core.ui.formatBytes
 import com.iwankurnia.files.core.ui.formatDateTime
 import com.iwankurnia.files.core.ui.formatWhen
 import com.iwankurnia.files.core.ui.itemsLabel
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.browse.ops.Clash
 import com.iwankurnia.files.feature.browse.ops.CopyEngine
 import com.iwankurnia.files.feature.browse.ops.FileOps
@@ -137,8 +138,10 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
     Box(Modifier.fillMaxSize().background(cs.surface)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 12.dp, bottom = bottom + 210.dp),
         ) {
             item(key = "close") {
@@ -151,7 +154,7 @@ fun MoveToScreen(nav: NavController, locs: String, copy: Boolean) {
                     add("From " + vm.sourceFolderName)
                     vm.totalBytes?.let { add(formatBytes(it)) }
                 }.joinToString(" · ")
-                ScreenTitle("$verb ${itemsLabel(count)}", sub, Modifier.padding(bottom = 16.dp))
+                ScreenTitle("$verb ${itemsLabel(count)}", sub, Modifier.parallaxTitle(listState, "title").padding(bottom = 16.dp))
             }
             item(key = "drives") {
                 val currentDrive = vm.currentDrive()

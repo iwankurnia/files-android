@@ -66,6 +66,7 @@ import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.ScreenTitle
 import com.iwankurnia.files.core.ui.Segmented
 import com.iwankurnia.files.core.ui.SwitchRow
+import com.iwankurnia.files.core.ui.parallaxTitle
 import com.iwankurnia.files.feature.network.AddLocationViewModel.Field
 import com.iwankurnia.files.feature.network.data.LocationKind
 import com.iwankurnia.files.feature.network.source.HostKeyDecision
@@ -86,11 +87,12 @@ fun AddLocationScreen(nav: NavController, editId: String?, host: String?, kind: 
         if (vm.finished) leaveToNetwork(nav)
     }
 
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 .navigationBarsPadding()
@@ -99,7 +101,7 @@ fun AddLocationScreen(nav: NavController, editId: String?, host: String?, kind: 
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CloseButton(dropUnlessResumed { nav.popBackStack() }, description = "Cancel")
-            ScreenTitle(vm.title, large = false)
+            ScreenTitle(vm.title, large = false, modifier = Modifier.parallaxTitle(scroll))
 
             Segmented(
                 options = LocationKind.entries.map { it.label },
