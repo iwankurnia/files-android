@@ -1,17 +1,23 @@
 package com.iwankurnia.files.nav
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.toRoute
+import com.iwankurnia.files.core.ui.TabSwitch
 import com.iwankurnia.files.feature.archive.ArchiveScreen
 import com.iwankurnia.files.feature.archive.CompressScreen
 import com.iwankurnia.files.feature.browse.BrowseScreen
@@ -43,10 +49,11 @@ fun AppNavHost(nav: NavHostController) {
     NavHost(
         navController = nav,
         startDestination = HomeRoute,
-        enterTransition = { fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f) },
-        exitTransition = { fadeOut(tween(160)) },
-        popEnterTransition = { fadeIn(tween(220)) },
-        popExitTransition = { fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 0.97f) },
+        // Opening a page fades and grows it in; switching tabs is instant (see TabSwitch).
+        enterTransition = { if (isTabChange()) EnterTransition.None else fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f) },
+        exitTransition = { if (isTabChange()) ExitTransition.None else fadeOut(tween(160)) },
+        popEnterTransition = { if (isTabChange()) EnterTransition.None else fadeIn(tween(220)) },
+        popExitTransition = { if (isTabChange()) ExitTransition.None else fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 0.97f) },
     ) {
         composable<HomeRoute> { HomeScreen(nav) }
         composable<BrowseRoute> { BrowseScreen(nav, it.toRoute<BrowseRoute>().loc) }
@@ -82,3 +89,14 @@ fun AppNavHost(nav: NavHostController) {
         composable<SendToPcRoute> { SendToPcScreen(nav) }
     }
 }
+
+/** A tab's own page: Home, Clean, or Browse at its top (not a folder opened inside it). */
+private fun NavBackStackEntry.isTabRoot(): Boolean = when {
+    destination.hasRoute<HomeRoute>() || destination.hasRoute<CleanRoute>() -> true
+    destination.hasRoute<BrowseRoute>() -> runCatching { toRoute<BrowseRoute>().loc == null }.getOrDefault(false)
+    else -> false
+}
+
+/** A tab tap (which may restore a folder deep in Browse), or Back from one tab's page to another's. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabChange(): Boolean =
+    TabSwitch.active() || (initialState.isTabRoot() && targetState.isTabRoot())

@@ -1,5 +1,6 @@
 package com.iwankurnia.files.core.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,13 +74,14 @@ fun MainNavBar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, bottom = 16.dp)
-            // Tall enough for the 68 dp Search circle; the pill (52 + 6 + 6) and Send to PC are 64 dp.
-            .height(68.dp),
+            // The pill (52 + 6 + 6), Send to PC and Search are all 64 dp tall (Iwan, 2026-11-30:
+            // "search is too big, please uniform the size with tab pills").
+            .height(BAR_HEIGHT),
     ) {
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val style = LocalTextStyle.current.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        // Room between the round buttons: the larger one (68 dp) plus an 8 dp gap on each side.
+        // Room between the round buttons (64 dp each) plus an 8 dp gap on each side.
         val room = (maxWidth - (SEARCH_SIZE + 8.dp) * 2).value
         // Labels are measured at each size tried: from Android 14 large font scales are non-linear,
         // so text at 60 % of 14 sp is wider than 60 % of the 14 sp width.
@@ -95,7 +97,7 @@ fun MainNavBar(
             onClick = onLeading ?: { nav.navigate(SendToPcRoute) },
             modifier = Modifier.align(Alignment.CenterStart).shadow(10.dp, CircleShape, clip = false),
             container = cs.surfaceContainerHigh.copy(alpha = 0.97f),
-            size = 64.dp,
+            size = BAR_HEIGHT,
         )
         FloatingPill(Modifier.align(Alignment.Center).widthIn(max = room.coerceAtLeast(0f).dp)) {
             // The tabs are 52 dp tall; letting each be narrower than the usual 48 dp touch minimum is
@@ -129,7 +131,21 @@ fun MainNavBar(
     }
 }
 
-private val SEARCH_SIZE = 68.dp
+/** The bar's height: the tab pill (52 dp + 6 dp padding above and below) and both round buttons. */
+private val BAR_HEIGHT = PILL_HEIGHT + 12.dp
+private val SEARCH_SIZE = BAR_HEIGHT
+
+/**
+ * Set by [goTab], so the page transitions (AppNavHost) can tell a tab switch from opening a page.
+ * Tab switches are instant: each tab page draws its own bottom bar, and cross-fading two pages
+ * made the bar and the whole screen blink (Iwan, 2026-11-30: "display blink moving between tab").
+ */
+object TabSwitch {
+    @Volatile private var at = 0L
+    fun mark() { at = SystemClock.uptimeMillis() }
+    /** True while the transition a tab tap just started is being set up. */
+    fun active(): Boolean = SystemClock.uptimeMillis() - at < 500
+}
 
 /**
  * How the tabs fit in [room] dp: full 14 dp tab padding when there is space, then less padding (down
@@ -170,6 +186,7 @@ object TabFit {
  * in a folder stayed in the folder). Saving still happens, so Browse and Clean keep their place.
  */
 fun goTab(nav: NavController, tab: MainTab) {
+    TabSwitch.mark()
     val route: Any = when (tab) {
         MainTab.HOME -> HomeRoute
         MainTab.BROWSE -> BrowseRoute()
