@@ -99,6 +99,7 @@ import com.iwankurnia.files.core.data.Sources
 import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
 import com.iwankurnia.files.core.model.decodeLoc
+import com.iwankurnia.files.core.ui.PILL_HEIGHT
 import com.iwankurnia.files.core.ui.BackButton
 import com.iwankurnia.files.core.ui.NoteCard
 import com.iwankurnia.files.core.ui.PillButton
@@ -283,7 +284,7 @@ private fun FindBar(vm: TextVm) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            Modifier.weight(1f).height(44.dp).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 14.dp),
+            Modifier.weight(1f).height(PILL_HEIGHT).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

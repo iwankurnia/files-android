@@ -112,6 +112,7 @@ import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.Loc
 import com.iwankurnia.files.core.model.NetLoc
 import com.iwankurnia.files.core.model.decodeLoc
+import com.iwankurnia.files.core.ui.PILL_HEIGHT
 import com.iwankurnia.files.core.ui.formatDuration
 import com.iwankurnia.files.feature.browse.ops.FileOps
 import com.iwankurnia.files.feature.vault.VaultCopyGuard
@@ -406,7 +407,7 @@ private fun VideoContent(nav: NavController, vm: VideoVm) {
                 Surface(
                     shape = CircleShape, color = cs.primaryContainer, contentColor = cs.onPrimaryContainer,
                     modifier = Modifier
-                        .height(44.dp)
+                        .height(PILL_HEIGHT)
                         .clip(CircleShape)
                         .combinedClickable(onClick = { poke++ }, onLongClick = { locked = false; controls = true; poke++ })
                         .semantics { role = Role.Button; contentDescription = "Locked. Press and hold to unlock." },

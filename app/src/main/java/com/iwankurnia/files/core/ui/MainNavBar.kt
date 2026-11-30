@@ -60,7 +60,8 @@ fun MainNavBar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, bottom = 16.dp)
-            .height(64.dp),
+            // Tall enough for the 68 dp Search circle; the pill (52 + 6 + 6) and Send to PC are 64 dp.
+            .height(68.dp),
     ) {
         RoundIconButton(
             icon = leadingIcon,
@@ -68,7 +69,7 @@ fun MainNavBar(
             onClick = onLeading ?: { nav.navigate(SendToPcRoute) },
             modifier = Modifier.align(Alignment.CenterStart).shadow(10.dp, CircleShape, clip = false),
             container = cs.surfaceContainerHigh.copy(alpha = 0.97f),
-            size = 56.dp,
+            size = 64.dp,
         )
         FloatingPill(Modifier.align(Alignment.Center)) {
             MainTab.entries.forEach { tab ->
@@ -78,9 +79,9 @@ fun MainNavBar(
                     shape = CircleShape,
                     color = if (on) cs.primaryContainer else Color.Transparent,
                     contentColor = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    modifier = Modifier.height(44.dp).semantics { role = Role.Tab; selected = on },
+                    modifier = Modifier.height(PILL_HEIGHT).semantics { role = Role.Tab; selected = on },
                 ) {
-                    Box(Modifier.padding(horizontal = 15.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                         Text(tab.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -91,7 +92,7 @@ fun MainNavBar(
             shape = CircleShape,
             color = cs.primary,
             contentColor = cs.onPrimary,
-            modifier = Modifier.align(Alignment.CenterEnd).size(60.dp).shadow(10.dp, CircleShape, clip = false),
+            modifier = Modifier.align(Alignment.CenterEnd).size(68.dp).shadow(10.dp, CircleShape, clip = false),
         ) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, contentDescription = "Search", modifier = Modifier.size(26.dp)) }
         }

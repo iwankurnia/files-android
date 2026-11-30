@@ -84,6 +84,7 @@ import com.iwankurnia.files.core.model.FileEntry
 import com.iwankurnia.files.core.model.LocalLoc
 import com.iwankurnia.files.core.model.decodeLoc
 import com.iwankurnia.files.core.model.encode
+import com.iwankurnia.files.core.ui.PILL_HEIGHT
 import com.iwankurnia.files.core.ui.BackButton
 import com.iwankurnia.files.core.ui.BottomScrim
 import com.iwankurnia.files.core.ui.EmptyState
@@ -248,7 +249,7 @@ private fun ArchiveContent(nav: NavController, vm: ArchiveVm, loc: String) {
                         shape = CircleShape,
                         color = cs.surfaceContainerHigh,
                         contentColor = cs.onSurface,
-                        modifier = Modifier.height(44.dp).semantics { role = Role.Button },
+                        modifier = Modifier.height(PILL_HEIGHT).semantics { role = Role.Button },
                     ) {
                         Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Rounded.Folder, null, Modifier.size(16.dp))
@@ -382,7 +383,7 @@ private fun NodeRow(
                             shape = CircleShape,
                             color = cs.surfaceContainerHigh,
                             contentColor = cs.onSurface,
-                            modifier = Modifier.size(44.dp).semantics { contentDescription = "Stop opening ${node.name}" },
+                            modifier = Modifier.size(PILL_HEIGHT).semantics { contentDescription = "Stop opening ${node.name}" },
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 2.5.dp)
@@ -430,7 +431,7 @@ internal fun ExtractCard(p: ExtractProgress, title: String, onCancel: () -> Unit
                 color = cs.onPrimaryContainer, fontSize = 12.sp, style = tnum, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Surface(onClick = onCancel, shape = CircleShape, color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.height(44.dp)) {
+        Surface(onClick = onCancel, shape = CircleShape, color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.height(PILL_HEIGHT)) {
             Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                 Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }

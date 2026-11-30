@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.iwankurnia.files.core.data.Sources
 import com.iwankurnia.files.core.model.Loc
+import com.iwankurnia.files.core.ui.PILL_HEIGHT
 import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.core.ui.ThinBar
@@ -213,7 +214,7 @@ private fun ProgressCardContent(p: OpProgress) {
 @Composable
 private fun CardPill(text: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = CircleShape, color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.heightIn(min = 44.dp)) {
+    Surface(onClick = onClick, shape = CircleShape, color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.heightIn(min = PILL_HEIGHT)) {
         Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }

@@ -129,7 +129,10 @@ fun FetchingScreen(nav: NavController, name: String, done: Long, total: Long) {
 }
 
 /** The round buttons and title pill over photos, pages and videos: the same size as Gallery's. */
-internal val ViewerButton = 48.dp
+internal val ViewerButton = 52.dp
+
+/** The title pill is a little taller than the buttons (Gallery: 56 dp, was 48). */
+internal val ViewerTitlePill = 56.dp
 
 /**
  * The name and one line of detail over a photo, page or video. Same shape and tone as Gallery's
@@ -142,10 +145,10 @@ fun TitlePill(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Column(
         modifier
-            .heightIn(min = ViewerButton)
+            .heightIn(min = ViewerTitlePill)
             .clip(CircleShape)
             .background(glass())
-            .padding(horizontal = 18.dp, vertical = 4.dp),
+            .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         // A long name keeps both ends, so the extension still shows: "b331cd19-c2d7…41a.jpg".
@@ -171,7 +174,7 @@ fun LabelPill(text: String, modifier: Modifier = Modifier, accent: Boolean = tru
             .heightIn(min = ViewerButton)
             .clip(CircleShape)
             .background(if (accent) cs.primaryContainer else glass())
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
