@@ -35,6 +35,8 @@ data class AppSettings(
     val browseView: String = "list",
     /** Music may read the saved network locations and their sign-ins (feature.network SharesProvider). */
     val shareWithMusic: Boolean = true,
+    /** Video may read them too, behind its own switch (Iwan, 2026-11-30: "Own switch, on"). */
+    val shareWithVideo: Boolean = true,
 )
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
@@ -52,6 +54,7 @@ object SettingsStore {
     private val ASK_PC = booleanPreferencesKey("ask_pc")
     private val BROWSE_VIEW = stringPreferencesKey("browse_view")
     private val SHARE_WITH_MUSIC = booleanPreferencesKey("share_with_music")
+    private val SHARE_WITH_VIDEO = booleanPreferencesKey("share_with_video")
 
     fun flow(context: Context): Flow<AppSettings> = context.applicationContext.settingsStore.data.map { it.toSettings() }
 
@@ -72,6 +75,7 @@ object SettingsStore {
             p[ASK_PC] = n.askBeforePcConnects
             p[BROWSE_VIEW] = n.browseView
             p[SHARE_WITH_MUSIC] = n.shareWithMusic
+            p[SHARE_WITH_VIDEO] = n.shareWithVideo
         }
     }
 
@@ -90,6 +94,7 @@ object SettingsStore {
             askBeforePcConnects = this[ASK_PC] ?: d.askBeforePcConnects,
             browseView = this[BROWSE_VIEW] ?: d.browseView,
             shareWithMusic = this[SHARE_WITH_MUSIC] ?: d.shareWithMusic,
+            shareWithVideo = this[SHARE_WITH_VIDEO] ?: d.shareWithVideo,
         )
     }
 }

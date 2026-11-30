@@ -1,8 +1,10 @@
-# Network shares: Files' provider for Music
+# Network shares: Files' provider for Music and Video
 
-Files keeps the list of network locations (SMB, SFTP, WebDAV on your own machines). Music reads
-that list, sign-ins included, so a share is added only once, in Files. Music streams with its own
-clients (so seeking works); Files only hands over the connection details. Code:
+Files keeps the list of network locations (SMB, SFTP, WebDAV on your own machines). Music and
+Video read that list, sign-ins included, so a share is added only once, in Files. They stream with
+their own clients (so seeking works); Files only hands over the connection details. Everything
+below says "Music"; Video (`com.iwankurnia.video`, from Files 1.0.13) uses exactly the same
+contract, behind its own switch. Code:
 `feature/network/SharesProvider.kt` (`SharesContract` holds every name below).
 
 This is separate from the vault: holding the shares permission gives no access to the vault, and
@@ -14,9 +16,9 @@ the other way round.
 |---|---|
 | Authority | `com.iwankurnia.files.shares` |
 | Permission | `com.iwankurnia.files.permission.SHARES`, `protectionLevel="signature"` (declared by Files) |
-| Allowed callers | Files itself, and `com.iwankurnia.music` signed with the same key |
+| Allowed callers | Files itself, `com.iwankurnia.music` and `com.iwankurnia.video`, signed with the same key |
 
-Music's manifest needs:
+Music's (and Video's) manifest needs:
 
 ```xml
 <uses-permission android:name="com.iwankurnia.files.permission.SHARES" />
@@ -30,15 +32,16 @@ permission does not cover) checks that the caller holds the permission, that its
 allowed package, and that `PackageManager.checkSignatures` matches Files. Anything else gets a
 `SecurityException`. The provider is read-only: `insert`, `update` and `delete` throw.
 
-## The switch
+## The switches
 
-Files' Settings → Network and PC → **Let Music use your network shares**, on by default (Iwan's
-choice, 2026-11-30). When it is off:
+Each app has its own switch in Files' Settings → Network and PC, both on by default (Iwan's
+choices, 2026-11-30): **Let Music use your network shares** and **Let Video use your network
+shares**. Turning one off never affects the other app. When a caller's switch is off:
 
-- `info` answers `enabled = false` and `count = 0`;
+- `info` answers that caller `enabled = false` and `count = 0`;
 - `query` throws `IllegalStateException` with "Music's access to your network shares is turned
-  off in Files: Settings → Network and PC.";
-- a `notifyChange` on `locations` fires when it is switched either way.
+  off in Files: Settings → Network and PC." (for Video: "Video's access …");
+- a `notifyChange` on `locations` fires when either switch changes.
 
 ## Telling the cases apart: `info`
 
@@ -115,3 +118,4 @@ content observer.
 | Contract | Files | Change |
 |---|---|---|
 | 1 | 1.0.10 | First version |
+| 1 | 1.0.13 | Video (`com.iwankurnia.video`) allowed, with its own switch; nothing changes for Music |

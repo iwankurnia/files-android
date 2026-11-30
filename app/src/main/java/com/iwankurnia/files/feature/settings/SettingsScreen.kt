@@ -225,6 +225,13 @@ fun SettingsScreen(nav: NavController) {
                 )
             }
             item {
+                // Iwan, 2026-11-30: Video gets its own switch, on by default, separate from Music's.
+                SwitchRow(
+                    "Let Video use your network shares", s.shareWithVideo, { on -> update { it.copy(shareWithVideo = on) } },
+                    subtitle = "Video plays from the locations saved here, with their sign-ins, so you add a share only once. Only your own apps can ask.",
+                )
+            }
+            item {
                 SwitchRow(
                     "Ask before a computer connects", s.askBeforePcConnects, { on -> update { it.copy(askBeforePcConnects = on) } },
                     subtitle = "For Send to PC. Each new browser needs your OK.",

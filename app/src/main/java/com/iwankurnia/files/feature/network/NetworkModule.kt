@@ -75,10 +75,12 @@ object NetworkModule {
                 NetworkCatalog.places.value = list.map { NetworkPlace(it.id, it.name, it.detail, it.rootPath) }
             }
         }
-        // Music observes the locations uri: tell it when a share is added, edited or removed, or
-        // when its access is switched on or off (SharesProvider, docs/SHARES_PROVIDER.md).
+        // Music and Video observe the locations uri: tell them when a share is added, edited or
+        // removed, or when either app's access is switched on or off (SharesProvider,
+        // docs/SHARES_PROVIDER.md).
         scope.launch {
-            combine(store.locations, SettingsStore.flow(app).map { it.shareWithMusic }.distinctUntilChanged()) { _, _ -> Unit }
+            val switches = SettingsStore.flow(app).map { it.shareWithMusic to it.shareWithVideo }.distinctUntilChanged()
+            combine(store.locations, switches) { _, _ -> Unit }
                 .drop(1)
                 .collect { runCatching { app.contentResolver.notifyChange(SharesContract.LOCATIONS_URI, null) } }
         }

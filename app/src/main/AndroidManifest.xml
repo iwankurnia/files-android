@@ -41,7 +41,7 @@
         android:protectionLevel="signature" />
 
     <!--
-        Saved network locations for Music (feature.network SharesProvider, docs/SHARES_PROVIDER.md).
+        Saved network locations for Music and Video (feature.network SharesProvider, docs/SHARES_PROVIDER.md).
         Separate from the vault permission, so reading shares never opens the vault.
     -->
     <permission
@@ -77,7 +77,7 @@
                 <action android:name="com.iwankurnia.files.action.UNLOCK_VAULT" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Music's "Add a share in Files" (feature.network, docs/SHARES_PROVIDER.md). -->
+            <!-- Music's and Video's "Add a share in Files" (feature.network, docs/SHARES_PROVIDER.md). -->
             <intent-filter>
                 <action android:name="com.iwankurnia.files.action.ADD_LOCATION" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -102,7 +102,7 @@
             android:exported="true"
             android:permission="com.iwankurnia.files.permission.VAULT" />
 
-        <!-- Saved network locations for Music (feature.network). -->
+        <!-- Saved network locations for Music and Video (feature.network). -->
         <provider
             android:name=".feature.network.SharesProvider"
             android:authorities="com.iwankurnia.files.shares"

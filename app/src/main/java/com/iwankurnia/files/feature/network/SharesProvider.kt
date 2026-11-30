@@ -12,22 +12,25 @@ import android.os.Bundle
 import android.os.Process
 import androidx.core.os.bundleOf
 import com.iwankurnia.files.BuildConfig
+import com.iwankurnia.files.core.data.AppSettings
 import com.iwankurnia.files.core.data.SettingsStore
 import com.iwankurnia.files.feature.network.data.SavedLocation
 import kotlinx.coroutines.runBlocking
 
 /**
- * Names in the shares contract (docs/SHARES_PROVIDER.md). Music reads Files' saved network
+ * Names in the shares contract (docs/SHARES_PROVIDER.md). Music and Video read Files' saved network
  * locations, with their sign-ins, so a share is only ever added once, in Files (Iwan, 2026-11-30:
- * "Read them from Files"). Separate from the vault: holding this permission gives no vault access.
+ * "Read them from Files"; for Video "Own switch, on"). Separate from the vault: holding this
+ * permission gives no vault access.
  */
 object SharesContract {
     const val AUTHORITY = "com.iwankurnia.files.shares"
     const val PERMISSION = "com.iwankurnia.files.permission.SHARES"
     const val MUSIC_PACKAGE = "com.iwankurnia.music"
+    const val VIDEO_PACKAGE = "com.iwankurnia.video"
 
-    /** Apps (besides Files itself) that may read the shares. */
-    val ALLOWED_PACKAGES = setOf(MUSIC_PACKAGE)
+    /** Apps (besides Files itself) that may read the shares, each behind its own switch. */
+    val ALLOWED_PACKAGES = setOf(MUSIC_PACKAGE, VIDEO_PACKAGE)
 
     /** Contract version; raised only when something changes that a client must know about. */
     const val VERSION = 1
@@ -78,6 +81,31 @@ object SharesContract {
     const val ERROR_BAD_REQUEST = "bad_request"
 
     const val OFF_MESSAGE = "Music's access to your network shares is turned off in Files: Settings → Network and PC."
+    const val OFF_MESSAGE_VIDEO = "Video's access to your network shares is turned off in Files: Settings → Network and PC."
+}
+
+/** Who is asking, and whether their switch is on (pure, unit-tested on the JVM). */
+object SharesAccess {
+    enum class Client { FILES, MUSIC, VIDEO }
+
+    /** The allowed app among a uid's packages, or null when none of them may read the shares. */
+    fun clientOf(packages: Collection<String>): Client? = when {
+        SharesContract.MUSIC_PACKAGE in packages -> Client.MUSIC
+        SharesContract.VIDEO_PACKAGE in packages -> Client.VIDEO
+        else -> null
+    }
+
+    /** Each app has its own switch; Files itself always sees its own shares. */
+    fun enabled(client: Client, settings: AppSettings): Boolean = when (client) {
+        Client.FILES -> true
+        Client.MUSIC -> settings.shareWithMusic
+        Client.VIDEO -> settings.shareWithVideo
+    }
+
+    fun offMessage(client: Client): String = when (client) {
+        Client.VIDEO -> SharesContract.OFF_MESSAGE_VIDEO
+        else -> SharesContract.OFF_MESSAGE
+    }
 }
 
 /** Pure: a saved location as a row of the contract (unit-tested on the JVM). */
@@ -126,34 +154,36 @@ object SharesRows {
 }
 
 /**
- * Hands Files' saved network locations, sign-ins included, to Music (same signing key). Guarded by
- * the signature permission in the manifest and, as defence in depth, by a caller check on every
- * entry point (call() and getType() are not covered by the manifest permission). Read-only. The
- * "Let Music use your network shares" switch in Files' Settings (on by default) turns it off.
+ * Hands Files' saved network locations, sign-ins included, to Music and Video (same signing key).
+ * Guarded by the signature permission in the manifest and, as defence in depth, by a caller check on
+ * every entry point (call() and getType() are not covered by the manifest permission). Read-only.
+ * Each app has its own switch in Files' Settings ("Let Music / Video use your network shares", both
+ * on by default); turning one off never affects the other.
  */
 class SharesProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     private fun ctx(): Context = context ?: throw IllegalStateException("No context")
 
-    /** Our own process, or an allowed app holding the permission and signed with our key. */
-    private fun enforceCaller() {
+    /** Our own process, or an allowed app holding the permission and signed with our key: which one. */
+    private fun enforceCaller(): SharesAccess.Client {
         val uid = Binder.getCallingUid()
-        if (uid == Process.myUid()) return
+        if (uid == Process.myUid()) return SharesAccess.Client.FILES
         val c = ctx()
         if (c.checkCallingPermission(SharesContract.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
             throw SecurityException("Needs ${SharesContract.PERMISSION}")
         }
         val pm = c.packageManager
-        if (pm.getPackagesForUid(uid).orEmpty().none { it in SharesContract.ALLOWED_PACKAGES }) {
-            throw SecurityException("This app may not read Files' network shares")
-        }
+        val client = SharesAccess.clientOf(pm.getPackagesForUid(uid).orEmpty().toList())
+            ?: throw SecurityException("This app may not read Files' network shares")
         if (pm.checkSignatures(Process.myUid(), uid) != PackageManager.SIGNATURE_MATCH) {
             throw SecurityException("The caller isn't signed with the same key as Files")
         }
+        return client
     }
 
-    private fun enabled(): Boolean = runBlocking { SettingsStore.get(ctx()).shareWithMusic }
+    private fun enabled(client: SharesAccess.Client): Boolean =
+        SharesAccess.enabled(client, runBlocking { SettingsStore.get(ctx()) })
 
     private fun locations(): List<SavedLocation> {
         if (!NetworkModule.ready) throw IllegalStateException("Files is still starting. Try again in a moment.")
@@ -162,10 +192,10 @@ class SharesProvider : ContentProvider() {
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
-        enforceCaller()
+        val client = enforceCaller()
         require(uri.authority == SharesContract.AUTHORITY) { "Unknown uri $uri" }
         val id = SharesRows.idOf(uri.pathSegments)
-        if (!enabled()) throw IllegalStateException(SharesContract.OFF_MESSAGE)
+        if (!enabled(client)) throw IllegalStateException(SharesAccess.offMessage(client))
         val all = locations()
         val list = if (id == null) all else all.filter { it.id == id }
         val cols = SharesRows.columns(projection)
@@ -184,15 +214,15 @@ class SharesProvider : ContentProvider() {
     }.getOrNull()
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-        enforceCaller()
+        val client = enforceCaller()
         return when (method) {
             SharesContract.METHOD_INFO -> {
-                val on = enabled()
+                val on = enabled(client)
                 bundleOf(
                     SharesContract.RESULT_OK to true,
                     SharesContract.RESULT_VERSION to SharesContract.VERSION,
                     SharesContract.RESULT_ENABLED to on,
-                    // How many there are only when Music may see them.
+                    // How many there are only when this app may see them.
                     SharesContract.RESULT_COUNT to if (on) locations().size else 0,
                     SharesContract.RESULT_FILES_VERSION_CODE to BuildConfig.VERSION_CODE,
                 )
