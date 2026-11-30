@@ -187,6 +187,13 @@ object TabFit {
  */
 fun goTab(nav: NavController, tab: MainTab) {
     TabSwitch.mark()
+    // Home goes back to the Home page already on the stack. navigate(Home) with popUpTo(Home) and
+    // launchSingleTop can swap in a new copy of the start page whose lifecycle never reaches
+    // STARTED, so its live data (collectAsStateWithLifecycle, ON_RESUME refresh) freezes (found by
+    // the Music session in its Library). Navigate only if Home is somehow not on the stack.
+    if (tab == MainTab.HOME) {
+        if (nav.popBackStack<HomeRoute>(inclusive = false, saveState = true)) return
+    }
     val route: Any = when (tab) {
         MainTab.HOME -> HomeRoute
         MainTab.BROWSE -> BrowseRoute()
