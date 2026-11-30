@@ -18,6 +18,20 @@ def cookie(cx, cy, R, amp, lobes, n=240):
         pts.append((cx + r*math.cos(t), cy + r*math.sin(t)))
     return "M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + " Z"
 
+def rounded_poly(pts, r):
+    n = len(pts); out = []
+    for i in range(n):
+        p0, p1, p2 = pts[i-1], pts[i], pts[(i+1) % n]
+        def toward(a, b, d):
+            dx, dy = b[0]-a[0], b[1]-a[1]; L = math.hypot(dx, dy); return (a[0]+dx*d/L, a[1]+dy*d/L)
+        a = toward(p1, p0, r); b = toward(p1, p2, r)
+        out.append((a, p1, b))
+    d = f"M{out[0][0][0]:.2f},{out[0][0][1]:.2f}"
+    for i, (a, c, b) in enumerate(out):
+        if i: d += f" L{a[0]:.2f},{a[1]:.2f}"
+        d += f" Q{c[0]:.2f},{c[1]:.2f} {b[0]:.2f},{b[1]:.2f}"
+    return d + " Z"
+
 def lg(x1, y1, x2, y2, c1, c2):
     return {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "stops": [(0, c1), (1, c2)]}
 
@@ -82,16 +96,24 @@ SHADOW = {
     "files": ICONS["files"][0]["d"],
     "gallery": poly(rot(rrect_pts(33, 35, 42, 37, 9), -13, 54, 54)) + " " + rrect(33, 37, 42, 37, 9),
     "weather": ICONS["weather"][0]["d"] + " " + " ".join(sh["d"] for sh in ICONS["weather"][1:]),
+    "video": circle(54, 54, 22.5),
     "music": poly(rot(ellipse_pts(41, 67, 7.6, 6.0), -20, 41, 67)) + " " + poly(rot(ellipse_pts(67, 62, 7.6, 6.0), -20, 67, 62))
              + " " + " ".join(sh["d"] for sh in ICONS["music"][2:]),
 }
-SHADOW_TINT = {"files": "#B35200", "gallery": "#B0124E", "weather": "#0B3FA8", "music": "#5A1AB8"}
+SHADOW_TINT = {"files": "#B35200", "gallery": "#B0124E", "weather": "#0B3FA8", "music": "#5A1AB8", "video": "#05634A"}
 SHADOW_ALPHA = 0.22
 SHADOW_DY = 1.6
 SCALE = 1.07
 
+# VIDEO: a white play triangle on a teal disc (a bare triangle would read as the Play Store).
+PLAY = rounded_poly([(47.5, 42.5), (47.5, 65.5), (67.0, 54.0)], 3.2)
+ICONS["video"] = [
+    {"d": circle(54, 54, 22.5), "fill": lg(33, 33, 76, 76, "#19D3C5", "#0A8F6A")},
+    {"d": PLAY, "fill": "#FFFFFF"},
+]
+
 # Centre each glyph's visual box on (54,54): offsets measured from the drawings above.
-OFFSET = {"files": (0, 0.5), "gallery": (0, -0.5), "weather": (-2.5, 1.5), "music": (0, 0.5)}
+OFFSET = {"files": (0, 0.5), "gallery": (0, -0.5), "weather": (-2.5, 1.5), "music": (0, 0.5), "video": (0, 0)}
 
 def svg(name, preview=True, size=None):
     shapes = ICONS[name]; dx, dy = OFFSET[name]
@@ -139,6 +161,7 @@ MONO = {
     "weather": [(ICONS["weather"][0]["d"], 0.55, "nonZero", None),
                 (" ".join(sh["d"] for sh in ICONS["weather"][1:]), 1.0, "nonZero", None)],
     "music": [(SHADOW["music"], 1.0, "nonZero", None)],
+    "video": [(circle(54, 54, 22.5) + " " + PLAY, 1.0, "evenOdd", None)],
 }
 
 def _argb(hex6, alpha=1.0):
