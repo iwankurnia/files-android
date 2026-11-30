@@ -35,6 +35,13 @@ import com.iwankurnia.files.core.ui.PillButton
 import com.iwankurnia.files.core.ui.PillStyle
 import com.iwankurnia.files.feature.vault.VaultContract
 import com.iwankurnia.files.feature.vault.VaultUnlockRequestScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import com.iwankurnia.files.feature.network.NetworkModule
+import com.iwankurnia.files.feature.network.SharesContract
+import com.iwankurnia.files.nav.AddLocationRoute
 import com.iwankurnia.files.nav.AppNavHost
 
 /** A FragmentActivity (still a ComponentActivity) so the vault can show BiometricPrompt. */
@@ -55,7 +62,17 @@ class MainActivity : FragmentActivity() {
             FilesTheme(settings.theme) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     if (hasAccess.value) {
-                        AppNavHost(rememberNavController())
+                        val nav = rememberNavController()
+                        AppNavHost(nav)
+                        // Music's "Add a share in Files": straight to Add location (or editing one).
+                        // Once per launch: a recreated activity restores the back stack, so it isn't opened twice.
+                        var handled by rememberSaveable { mutableStateOf(false) }
+                        LaunchedEffect(Unit) {
+                            if (!handled) {
+                                handled = true
+                                addLocationRoute(intent)?.let { nav.navigate(it) }
+                            }
+                        }
                     } else {
                         AccessScreen(onAllow = ::askForAccess)
                     }
@@ -81,6 +98,14 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    /** The Add location screen for [SharesContract.ACTION_ADD_LOCATION]; editing when the id is a saved location. */
+    private fun addLocationRoute(intent: Intent?): AddLocationRoute? {
+        if (intent?.action != SharesContract.ACTION_ADD_LOCATION) return null
+        val id = intent.getStringExtra(SharesContract.EXTRA_LOCATION_ID)?.takeIf { it.isNotBlank() }
+        val known = id != null && NetworkModule.ready && NetworkModule.store.find(id) != null
+        return AddLocationRoute(editId = if (known) id else null)
     }
 
     override fun onResume() {

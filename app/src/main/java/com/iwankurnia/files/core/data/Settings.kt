@@ -33,6 +33,8 @@ data class AppSettings(
     val askBeforePcConnects: Boolean = true,
     /** Browse: "list" or "grid". */
     val browseView: String = "list",
+    /** Music may read the saved network locations and their sign-ins (feature.network SharesProvider). */
+    val shareWithMusic: Boolean = true,
 )
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
@@ -49,6 +51,7 @@ object SettingsStore {
     private val VAULT_LOCK = stringPreferencesKey("vault_lock_after")
     private val ASK_PC = booleanPreferencesKey("ask_pc")
     private val BROWSE_VIEW = stringPreferencesKey("browse_view")
+    private val SHARE_WITH_MUSIC = booleanPreferencesKey("share_with_music")
 
     fun flow(context: Context): Flow<AppSettings> = context.applicationContext.settingsStore.data.map { it.toSettings() }
 
@@ -68,6 +71,7 @@ object SettingsStore {
             p[VAULT_LOCK] = n.vaultLockAfter.name
             p[ASK_PC] = n.askBeforePcConnects
             p[BROWSE_VIEW] = n.browseView
+            p[SHARE_WITH_MUSIC] = n.shareWithMusic
         }
     }
 
@@ -85,6 +89,7 @@ object SettingsStore {
             vaultLockAfter = this[VAULT_LOCK]?.let { runCatching { VaultLockAfter.valueOf(it) }.getOrNull() } ?: d.vaultLockAfter,
             askBeforePcConnects = this[ASK_PC] ?: d.askBeforePcConnects,
             browseView = this[BROWSE_VIEW] ?: d.browseView,
+            shareWithMusic = this[SHARE_WITH_MUSIC] ?: d.shareWithMusic,
         )
     }
 }

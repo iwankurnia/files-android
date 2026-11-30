@@ -218,6 +218,13 @@ fun SettingsScreen(nav: NavController) {
                 NavRow("Network locations", "$saved Passwords stay encrypted on this phone.") { nav.navigate(NetworkRoute) }
             }
             item {
+                // Iwan, 2026-11-30: a switch, on by default (not a one-time prompt).
+                SwitchRow(
+                    "Let Music use your network shares", s.shareWithMusic, { on -> update { it.copy(shareWithMusic = on) } },
+                    subtitle = "Music plays from the locations saved here, with their sign-ins, so you add a share only once. Only your own apps can ask.",
+                )
+            }
+            item {
                 SwitchRow(
                     "Ask before a computer connects", s.askBeforePcConnects, { on -> update { it.copy(askBeforePcConnects = on) } },
                     subtitle = "For Send to PC. Each new browser needs your OK.",

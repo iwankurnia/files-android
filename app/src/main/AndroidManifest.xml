@@ -40,6 +40,15 @@
         android:label="Use the Files vault"
         android:protectionLevel="signature" />
 
+    <!--
+        Saved network locations for Music (feature.network SharesProvider, docs/SHARES_PROVIDER.md).
+        Separate from the vault permission, so reading shares never opens the vault.
+    -->
+    <permission
+        android:name="com.iwankurnia.files.permission.SHARES"
+        android:label="Use the network shares saved in Files"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".FilesApplication"
         android:allowBackup="false"
@@ -68,6 +77,11 @@
                 <action android:name="com.iwankurnia.files.action.UNLOCK_VAULT" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Music's "Add a share in Files" (feature.network, docs/SHARES_PROVIDER.md). -->
+            <intent-filter>
+                <action android:name="com.iwankurnia.files.action.ADD_LOCATION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Opening and sharing files with other apps (core). -->
@@ -87,6 +101,13 @@
             android:authorities="com.iwankurnia.files.vault"
             android:exported="true"
             android:permission="com.iwankurnia.files.permission.VAULT" />
+
+        <!-- Saved network locations for Music (feature.network). -->
+        <provider
+            android:name=".feature.network.SharesProvider"
+            android:authorities="com.iwankurnia.files.shares"
+            android:exported="true"
+            android:permission="com.iwankurnia.files.permission.SHARES" />
 
         <!-- Copy, move, extract and network transfers (feature.browse). -->
         <service

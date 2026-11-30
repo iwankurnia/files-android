@@ -16,7 +16,12 @@ import com.iwankurnia.files.feature.network.source.NetworkSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.iwankurnia.files.core.data.SettingsStore
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -70,5 +75,15 @@ object NetworkModule {
                 NetworkCatalog.places.value = list.map { NetworkPlace(it.id, it.name, it.detail, it.rootPath) }
             }
         }
+        // Music observes the locations uri: tell it when a share is added, edited or removed, or
+        // when its access is switched on or off (SharesProvider, docs/SHARES_PROVIDER.md).
+        scope.launch {
+            combine(store.locations, SettingsStore.flow(app).map { it.shareWithMusic }.distinctUntilChanged()) { _, _ -> Unit }
+                .drop(1)
+                .collect { runCatching { app.contentResolver.notifyChange(SharesContract.LOCATIONS_URI, null) } }
+        }
     }
+
+    /** False until [init] has run (a provider can be asked before the Application is ready). */
+    val ready: Boolean get() = ::store.isInitialized
 }
