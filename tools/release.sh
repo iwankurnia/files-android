@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 # Cuts a release. GitHub builds it: this script only bumps the build number, commits, tags and
 # pushes; .github/workflows/release.yml then runs the tests, builds the APK and publishes GitHub release v<version>
 # with the APK attached.
@@ -11,14 +11,15 @@
 #   tools/release.sh
 #
 # For a local APK that never leaves this machine, use tools/build-apk.sh instead.
+#
+# Windows: run it from Git Bash, or from PowerShell with
+#   & "$env:ProgramFiles\Git\bin\bash.exe" tools/release.sh
 
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-
-say() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
-die() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
+source tools/common.sh
 
 say "Preflight"
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -37,8 +38,8 @@ grep -q '^## ' "$NOTES_NEXT" || die "$NOTES_NEXT has no sections (## New, ## Cha
 
 say "Bump build number"
 ./gradlew :app:bumpBuildNumber --console=plain -q
-CODE=$(sed -n 's/^buildNumber=//p' version.properties)
-NAME="$(sed -n 's/^marketingVersion=//p' version.properties).$CODE"
+CODE=$(prop buildNumber)
+NAME="$(prop marketingVersion).$CODE"
 TAG="v$NAME"
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
     git checkout -q -- version.properties

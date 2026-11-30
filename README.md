@@ -15,3 +15,9 @@ Design canvas: https://claude.ai/artifact/2JwkgtfanoibeDfX4PuA81
 
 - Local APK: `tools/build-apk.sh` (bumps the build number, tests, builds, copies to `dist/`).
 - Release: write `docs/release-notes/next.md`, then `tools/release.sh`; GitHub Actions builds and publishes.
+- Tests: GitHub runs the unit tests on every push (`.github/workflows/test.yml`).
+- Windows: run the scripts from Git Bash, or from PowerShell with
+  `& "$env:ProgramFiles\Git\bin\bash.exe" tools/build-apk.sh`. They find Android Studio's JDK
+  and the SDK on their own. The local test step is skipped on Windows: the tests assume Android's
+  `/` paths, so GitHub runs them instead. Local APKs install over the phone's copy only when this
+  laptop has the Mac's `~/.android/debug.keystore`.
